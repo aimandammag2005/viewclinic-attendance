@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block content %}
+<div class="page-head">
+  <div><h2>طلب تصحيح سجل</h2><p>صحّح حضوراً منسيّاً أو وقتاً خاطئاً مع توثيق السبب.</p></div>
+  <div class="page-actions"><a class="btn btn-ghost" href="{{ url_for('corrections.index') }}">{{ icon('arrow-right') }} رجوع</a></div>
+</div>
+
+<div class="grid-2-1">
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('edit') }} بيانات التصحيح</h3></div>
+    <form class="card-body" method="post" data-correction-form>
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        {% if current_user.role in ['admin','hr'] %}
+        <label class="field span-2"><span class="field-label">الموظف</span>
+          <select name="employee_id" required>
+            <option value="">اختر الموظف</option>
+            {% for e in employees %}<option value="{{ e.id }}" {{ 'selected' if form.get('employee_id')|string == e.id|string }}>{{ e.full_name }} ({{ e.employee_no }})</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <label class="field"><span class="field-label">تاريخ اليوم المطلوب تصحيحه</span>
+          <input type="date" name="work_date" value="{{ form.get('work_date', '') }}" required max="{{ today_iso }}">
+        </label>
+        <label class="field"><span class="field-label">نوع التصحيح</span>
+          <select name="request_type" data-correction-type required>
+            <option value="missing_out" {{ 'selected' if form.get('request_type') == 'missing_out' }}>انصراف مفقود</option>
+            <option value="missing_in" {{ 'selected' if form.get('request_type') == 'missing_in' }}>حضور مفقود</option>
+            <option value="edit" {{ 'selected' if form.get('request_type') == 'edit' }}>تعديل وقت</option>
+          </select>
+        </label>
+        <label class="field" data-in-field><span class="field-label">وقت الحضور المقترح</span><input type="time" name="proposed_in" value="{{ form.get('proposed_in', '') }}"></label>
+        <label class="field" data-out-field><span class="field-label">وقت الانصراف المقترح</span><input type="time" name="proposed_out" value="{{ form.get('proposed_out', '') }}"></label>
+        <label class="field span-2"><span class="field-label">سبب التصحيح <span class="text-danger">*</span></span><textarea name="reason" required placeholder="اشرح سبب التصحيح بدقة...">{{ form.get('reason', '') }}</textarea></label>
+        <label class="field span-2"><span class="field-label">اسم المستند الداعم (اختياري)</span><input type="text" name="document_name" value="{{ form.get('document_name', '') }}" placeholder="مثال: محضر اجتماع.pdf"></label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">{{ icon('check') }} إرسال الطلب</button>
+        <a class="btn btn-ghost" href="{{ url_for('corrections.index') }}">إلغاء</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('info') }} قبل الإرسال</h3></div>
+    <div class="card-body">
+      <div class="notice mb-2">{{ icon('shield') }}<span>عند الاعتماد يُطبّق التصحيح كتجاوز معتمد، وتُحفظ القيم القديمة والجديدة في سجل التدقيق.</span></div>
+      <div class="notice warning">{{ icon('alert') }}<span>لا يمكن أن يوجد أكثر من طلب معلّق لنفس اليوم، ولا تصحيح أيام مستقبلية.</span></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar, empty %}
+{% block content %}
+<div class="page-head">
+  <div><h2>المستخدمون والصلاحيات</h2><p>{{ users|length }} حساب في النظام — الأدوار تحدد ما يمكن لكل مستخدم رؤيته وتنفيذه.</p></div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="{{ url_for('admin.user_new') }}">{{ icon('plus') }} إضافة مستخدم</a>
+  </div>
+</div>
+
+<div class="stats-grid mb-3">
+  {% for key, label in roles.items() %}
+  {% set count = users|selectattr('role', 'equalto', key)|list|length %}
+  <div class="stat-card">
+    <div class="stat-top"><span class="stat-icon tone-{{ 'blue' if key in ['admin','hr'] else ('violet' if key == 'manager' else 'info') }}">{{ icon('user-cog' if key in ['admin','hr'] else 'user') }}</span></div>
+    <div class="stat-value">{{ count }}</div>
+    <div class="stat-label">{{ label }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>المستخدم</th><th>اسم الدخول</th><th>الدور</th><th>الفرع / القسم</th><th>ملف الموظف</th><th>آخر دخول</th><th>الحالة</th><th></th></tr></thead>
+      <tbody>
+      {% for u in users %}
+        <tr>
+          <td><div class="table-person">{{ avatar(u.full_name) }}<div><strong>{{ u.full_name }}</strong><small>{{ u.role|role_label }}</small></div></div></td>
+          <td class="ltr">{{ u.username }}</td>
+          <td><span class="pill">{{ u.role|role_label }}</span></td>
+          <td>{{ u.branch_name or '—' }}<span class="sub">{{ u.department_name or 'كل الأقسام' }}</span></td>
+          <td>{{ u.employee_name or '—' }}</td>
+          <td class="num text-xs">{{ u.last_login_at|datetime if u.last_login_at else 'لم يدخل بعد' }}</td>
+          <td>{{ badge('active' if u.active else 'archived', 'نشط' if u.active else 'معطّل') }}</td>
+          <td class="table-actions">
+            <a class="icon-btn" href="{{ url_for('admin.user_edit', user_id=u.id) }}" title="تعديل">{{ icon('edit') }}</a>
+            {% if u.id != current_user.id %}
+            <form method="post" action="{{ url_for('admin.user_toggle', user_id=u.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button class="icon-btn" type="submit" title="{{ 'تعطيل' if u.active else 'تفعيل' }}">{{ icon('refresh') }}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="table-empty">{{ empty('لا يوجد مستخدمون', 'أضف أول حساب مستخدم.', 'users') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-head"><h3>{{ icon('shield') }} مصفوفة الصلاحيات</h3><span class="text-sm text-muted">صلاحيات أساسية لكل دور</span></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>الصلاحية</th><th>مدير النظام</th><th>الموارد البشرية</th><th>مدير فرع/قسم</th><th>موظف</th><th>مدقق</th></tr></thead>
+      <tbody>
+        {% set matrix = [
+          ('عرض الموظفين وإدارتهم', ['✓','✓','عرض','ملفه فقط','عرض']),
+          ('تسجيل الحضور والانصراف', ['✓','✓','✓','✓','—']),
+          ('إدخال حضور يدوي', ['✓','✓','✓','—','—']),
+          ('اعتماد الإجازات والتصحيحات', ['✓','✓','فريقه','—','—']),
+          ('إدارة الورديات', ['✓','✓','—','—','—']),
+          ('التقارير', ['✓','✓','فريقه','—','✓']),
+          ('سجل التدقيق', ['✓','✓','—','—','✓']),
+          ('إدارة المستخدمين والإعدادات', ['✓','—','—','—','—'])
+        ] %}
+        {% for row in matrix %}
+        <tr>
+          <td><strong>{{ row[0] }}</strong></td>
+          {% for cell in row[1:] %}
+          <td><span class="badge badge-{{ 'success' if cell == '✓' else ('info' if cell not in ['—'] else 'muted') }}">{{ cell }}</span></td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

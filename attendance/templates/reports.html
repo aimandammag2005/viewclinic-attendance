@@ -1,0 +1,349 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar, empty, progress %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>{{ report_labels.get(f.type, 'التقارير') }}</h2>
+    <p>{{ f.start|ar_date }} — {{ f.end|ar_date }} · {{ (f.end - f.start).days + 1 }} يوم</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('reports.index', type=f.type, **{'from': f.start.isoformat(), 'to': f.end.isoformat(), 'branch': f.branch_id or '', 'department': f.department_id or '', 'employee': f.employee_id or '', 'q': f.q}) }}">{{ icon('refresh') }} تحديث</a>
+    <a class="btn btn-primary" href="{{ url_for('reports.export_csv', type=f.type, **{'from': f.start.isoformat(), 'to': f.end.isoformat(), 'branch': f.branch_id or '', 'department': f.department_id or '', 'employee': f.employee_id or '', 'q': f.q}) }}">{{ icon('download') }} تصدير CSV</a>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <div class="report-tabs">
+      {% for key, label in report_labels.items() %}
+        {% if key != 'audit' or current_user.role in ['admin','auditor'] %}
+        <a class="report-tab {{ 'active' if f.type == key }}" href="{{ url_for('reports.index', type=key, **{'from': f.start.isoformat(), 'to': f.end.isoformat(), 'branch': f.branch_id or '', 'department': f.department_id or '', 'employee': f.employee_id or '', 'q': f.q}) }}">{{ label }}</a>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <form class="search-form mt-3" method="get">
+      <input type="hidden" name="type" value="{{ f.type }}">
+      <input type="date" name="from" value="{{ f.start.isoformat() }}" style="max-width:160px">
+      <input type="date" name="to" value="{{ f.end.isoformat() }}" style="max-width:160px">
+      <select name="branch">
+        <option value="">كل الفروع</option>
+        {% for b in f.branches %}<option value="{{ b.id }}" {{ 'selected' if f.branch_id == b.id }}>{{ b.name }}</option>{% endfor %}
+      </select>
+      <select name="department">
+        <option value="">كل الأقسام</option>
+        {% for d in f.departments %}<option value="{{ d.id }}" {{ 'selected' if f.department_id == d.id }}>{{ d.name }}</option>{% endfor %}
+      </select>
+      <select name="employee">
+        <option value="">كل الموظفين</option>
+        {% for e in f.all_employees %}<option value="{{ e.id }}" {{ 'selected' if f.employee_id == e.id }}>{{ e.full_name }}</option>{% endfor %}
+      </select>
+      <span class="input-wrap">
+        <span class="input-icon">{{ icon('search') }}</span>
+        <input type="text" name="q" value="{{ f.q }}" placeholder="بحث بالاسم أو الرقم...">
+      </span>
+      <button class="btn btn-soft" type="submit">{{ icon('search') }} تطبيق</button>
+    </form>
+  </div>
+</div>
+
+{% if f.type == 'monthly' %}
+  {% set t = totals %}
+  <div class="stats-grid mb-3">
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-green">{{ icon('check-circle') }}</span></div><div class="stat-value">{{ t.present_days|int }}</div><div class="stat-label">إجمالي أيام الحضور</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-amber">{{ icon('clock') }}</span></div><div class="stat-value">{{ t.late_days|int }}</div><div class="stat-label">أيام التأخير</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-red">{{ icon('x-circle') }}</span></div><div class="stat-value">{{ t.absent_days|int }}</div><div class="stat-label">أيام الغياب</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-blue">{{ icon('timer') }}</span></div><div class="stat-value">{{ t.worked_minutes|hours }}</div><div class="stat-label">إجمالي ساعات العمل</div></div>
+  </div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>الموظف</th><th>الفرع</th><th>حضور</th><th>تأخير</th><th>غياب</th><th>إجازة</th><th>ساعات العمل</th><th>دقائق التأخير</th><th>إضافي معتمد</th><th>نسبة الالتزام</th></tr></thead>
+        <tbody>
+        {% for s in stats %}
+          {% set total_days = s.present_days + s.absent_days + s.leave_days %}
+          {% set rate = (s.present_days / total_days * 100)|round|int if total_days else 0 %}
+          <tr>
+            <td><div class="table-person">{{ avatar(s.employee.full_name) }}<div><strong>{{ s.employee.full_name }}</strong><small>{{ s.employee.employee_no }}</small></div></div></td>
+            <td>{{ s.employee.branch_name or '—' }}<span class="sub">{{ s.employee.department_name or '' }}</span></td>
+            <td class="num"><strong>{{ s.present_days }}</strong></td>
+            <td class="num">{{ s.late_days }}</td>
+            <td class="num">{{ s.absent_days }}</td>
+            <td class="num">{{ s.leave_days }}</td>
+            <td class="num">{{ s.worked_minutes|hours }}</td>
+            <td class="num">{{ s.late_minutes|minutes }}</td>
+            <td class="num">{{ s.approved_overtime_hours }}</td>
+            <td class="min-w"><div class="row-between text-xs"><span>{{ rate }}%</span></div>{{ progress(rate, 'green' if rate >= 85 else ('amber' if rate >= 60 else 'red')) }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="10" class="table-empty">{{ empty('لا توجد بيانات في هذه الفترة', 'جرّب تعديل الفترة أو معايير التصفية.', 'chart') }}</td></tr>
+        {% endfor %}
+        </tbody>
+        {% if stats %}
+        <tfoot>
+          <tr>
+            <th colspan="2">الإجمالي ({{ stats|length }} موظف)</th>
+            <th class="num">{{ totals.present_days|int }}</th>
+            <th class="num">{{ totals.late_days|int }}</th>
+            <th class="num">{{ totals.absent_days|int }}</th>
+            <th class="num">{{ totals.leave_days|int }}</th>
+            <th class="num">{{ totals.worked_minutes|hours }}</th>
+            <th class="num">{{ totals.late_minutes|minutes }}</th>
+            <th class="num">{{ totals.approved_overtime_hours }}</th>
+            <th></th>
+          </tr>
+        </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+
+{% elif f.type == 'daily' %}
+  <div class="stats-grid mb-3">
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-green">{{ icon('check-circle') }}</span></div><div class="stat-value">{{ counts.get('present', 0) }}</div><div class="stat-label">حاضر</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-amber">{{ icon('clock') }}</span></div><div class="stat-value">{{ counts.get('late', 0) }}</div><div class="stat-label">متأخر</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-red">{{ icon('x-circle') }}</span></div><div class="stat-value">{{ counts.get('absent', 0) }}</div><div class="stat-label">غائب</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-blue">{{ icon('timer') }}</span></div><div class="stat-value">{{ totals.worked|hours }}</div><div class="stat-label">ساعات العمل</div></div>
+  </div>
+
+  {% if by_date %}
+  <div class="card mb-3">
+    <div class="card-head"><h3>{{ icon('trend') }} الحضور اليومي</h3><span class="text-sm text-muted">{{ by_date|length }} يوم</span></div>
+    <div class="card-body"><div class="chart-bars">
+      {% for d in by_date %}
+      <div class="bar-col" title="{{ d.date|ar_date }} — حاضر {{ d.present }} / غائب {{ d.absent }}">
+        <span class="bar-value">{{ d.present }}</span>
+        <div class="bar present" style="height: {{ ([d.present * 100 / [d.present + d.absent, 1]|max, 100]|min)|round|int }}%"></div>
+        <span class="bar-label">{{ d.date|day_name }}</span>
+      </div>
+      {% endfor %}
+    </div></div>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>التاريخ</th><th>الموظف</th><th>الفرع</th><th>الحالة</th><th>الدخول</th><th>الخروج</th><th>العمل</th><th>التأخير</th><th>إضافي</th><th>ملاحظات</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td class="num">{{ r.work_date|short_date }}<span class="sub">{{ r.work_date|day_name }}</span></td>
+            <td><div class="table-person">{{ avatar(r.employee_name) }}<div><strong>{{ r.employee_name }}</strong><small>{{ r.employee_no }}</small></div></div></td>
+            <td>{{ r.branch_name or '—' }}<span class="sub">{{ r.department_name or '' }}</span></td>
+            <td>{{ badge(r.status) }}</td>
+            <td class="num">{{ r.first_in|time }}</td>
+            <td class="num">{{ r.last_out|time }}</td>
+            <td class="num">{{ r.worked_minutes|minutes }}</td>
+            <td class="num">{{ r.late_minutes|minutes }}</td>
+            <td class="num">{{ r.overtime_minutes|minutes }}</td>
+            <td class="text-xs">{{ r.note or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="10" class="table-empty">{{ empty('لا توجد سجلات', 'لا توجد بيانات مطابقة للفترة المحددة.', 'list') }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="table-foot"><span>{{ rows|length }} سجل</span><span>ساعات العمل: {{ totals.worked|hours }} · التأخير: {{ totals.late|minutes }}</span></div>
+  </div>
+
+{% elif f.type == 'leaves' %}
+  <div class="stats-grid mb-3">
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-green">{{ icon('check-circle') }}</span></div><div class="stat-value">{{ totals.approved }}</div><div class="stat-label">أيام معتمدة</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-amber">{{ icon('clock') }}</span></div><div class="stat-value">{{ totals.pending }}</div><div class="stat-label">أيام معلّقة</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-red">{{ icon('x-circle') }}</span></div><div class="stat-value">{{ totals.rejected }}</div><div class="stat-label">أيام مرفوضة</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-blue">{{ icon('calendar') }}</span></div><div class="stat-value">{{ rows|length }}</div><div class="stat-label">عدد الطلبات</div></div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-head"><h3>{{ icon('calendar') }} طلبات الإجازة</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>الموظف</th><th>النوع</th><th>من</th><th>إلى</th><th>الأيام</th><th>الحالة</th><th>المعتمد</th><th>ملاحظة</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><div class="table-person">{{ avatar(r.full_name) }}<div><strong>{{ r.full_name }}</strong><small>{{ r.employee_no }} · {{ r.branch_name or '—' }}</small></div></div></td>
+            <td>{{ r.leave_type_name }}</td>
+            <td class="num">{{ r.start_date|short_date }}</td>
+            <td class="num">{{ r.end_date|short_date }}</td>
+            <td class="num"><strong>{{ r.days }}</strong></td>
+            <td>{{ badge(r.status) }}</td>
+            <td>{{ r.decided_by_name or '—' }}</td>
+            <td class="text-xs">{{ r.decision_note or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="table-empty">لا توجد طلبات إجازة في الفترة.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('wallet') }} أرصدة الإجازات ({{ f.start.year }})</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>الموظف</th><th>النوع</th><th>المستحق</th><th>المستخدم</th><th>التعديل</th><th>المتبقي</th><th>الاستهلاك</th></tr></thead>
+        <tbody>
+        {% for b in balances %}
+          {% set used_pct = (b.balance.used_days / b.balance.entitled_days * 100)|round|int if b.balance.entitled_days else 0 %}
+          <tr>
+            <td><strong>{{ b.employee.full_name }}</strong><span class="sub">{{ b.employee.employee_no }}</span></td>
+            <td>{{ b.balance.name }}</td>
+            <td class="num">{{ b.balance.entitled_days|round(1) }}</td>
+            <td class="num">{{ b.balance.used_days|round(1) }}</td>
+            <td class="num">{{ b.balance.adjustment_days|round(1) }}</td>
+            <td class="num"><strong>{{ b.balance.remaining_days|round(1) }}</strong></td>
+            <td class="min-w">{{ progress(used_pct, 'amber' if used_pct >= 80 else 'green') }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="table-empty">لا توجد أرصدة.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif f.type == 'overtime' %}
+  <div class="stats-grid mb-3">
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-green">{{ icon('sparkles') }}</span></div><div class="stat-value">{{ totals.approved_hours }}</div><div class="stat-label">ساعات معتمدة</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-amber">{{ icon('clock') }}</span></div><div class="stat-value">{{ totals.pending_hours }}</div><div class="stat-label">ساعات معلّقة</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-blue">{{ icon('list') }}</span></div><div class="stat-value">{{ totals.requests }}</div><div class="stat-label">عدد الطلبات</div></div>
+  </div>
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>الموظف</th><th>التاريخ</th><th>من</th><th>إلى</th><th>الساعات</th><th>السبب</th><th>الحالة</th><th>المعتمد</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><div class="table-person">{{ avatar(r.full_name) }}<div><strong>{{ r.full_name }}</strong><small>{{ r.employee_no }} · {{ r.branch_name or '—' }}</small></div></div></td>
+            <td class="num">{{ r.work_date|short_date }}<span class="sub">{{ r.work_date|day_name }}</span></td>
+            <td class="num">{{ r.start_time }}</td>
+            <td class="num">{{ r.end_time }}</td>
+            <td class="num"><strong>{{ r.hours }}</strong></td>
+            <td class="text-xs">{{ r.reason or '—' }}</td>
+            <td>{{ badge(r.status) }}</td>
+            <td>{{ r.decided_by_name or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="table-empty">لا توجد طلبات عمل إضافي في الفترة.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif f.type == 'corrections' %}
+  <div class="stats-grid mb-3">
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-blue">{{ icon('clipboard') }}</span></div><div class="stat-value">{{ totals.requests }}</div><div class="stat-label">إجمالي الطلبات</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-green">{{ icon('check-circle') }}</span></div><div class="stat-value">{{ totals.approved }}</div><div class="stat-label">معتمدة</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-amber">{{ icon('clock') }}</span></div><div class="stat-value">{{ totals.pending }}</div><div class="stat-label">معلّقة</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-red">{{ icon('x-circle') }}</span></div><div class="stat-value">{{ totals.rejected }}</div><div class="stat-label">مرفوضة</div></div>
+  </div>
+  <div class="card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>الموظف</th><th>التاريخ</th><th>النوع</th><th>حضور مقترح</th><th>انصراف مقترح</th><th>السبب</th><th>الحالة</th><th>المعتمد</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><div class="table-person">{{ avatar(r.full_name) }}<div><strong>{{ r.full_name }}</strong><small>{{ r.employee_no }} · {{ r.branch_name or '—' }}</small></div></div></td>
+            <td class="num">{{ r.work_date|short_date }}</td>
+            <td><span class="badge badge-info">{{ r.request_type }}</span></td>
+            <td class="num">{{ r.proposed_in|time if r.proposed_in else '—' }}</td>
+            <td class="num">{{ r.proposed_out|time if r.proposed_out else '—' }}</td>
+            <td class="text-xs">{{ r.reason }}</td>
+            <td>{{ badge(r.status) }}</td>
+            <td>{{ r.decided_by_name or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="table-empty">لا توجد طلبات تصحيح في الفترة.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif f.type == 'payroll' %}
+  <div class="stats-grid mb-3">
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-blue">{{ icon('timer') }}</span></div><div class="stat-value">{{ totals.worked_hours }}</div><div class="stat-label">إجمالي ساعات العمل</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-violet">{{ icon('sparkles') }}</span></div><div class="stat-value">{{ totals.approved_overtime_hours }}</div><div class="stat-label">ساعات إضافية معتمدة</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-red">{{ icon('x-circle') }}</span></div><div class="stat-value">{{ totals.absent_days }}</div><div class="stat-label">أيام غياب</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-green">{{ icon('calendar') }}</span></div><div class="stat-value">{{ totals.leave_days }}</div><div class="stat-label">أيام إجازة</div></div>
+  </div>
+  <div class="card">
+    <div class="card-head">
+      <h3>{{ icon('wallet') }} ملخص دعم الرواتب</h3>
+      <form method="post" action="{{ url_for('reports.payroll_export') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="from" value="{{ f.start.isoformat() }}">
+        <input type="hidden" name="to" value="{{ f.end.isoformat() }}">
+        <input type="hidden" name="branch" value="{{ f.branch_id or '' }}">
+        <input type="hidden" name="department" value="{{ f.department_id or '' }}">
+        <button class="btn btn-soft btn-sm" type="submit">{{ icon('download') }} تصدير كشف الرواتب</button>
+      </form>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>الموظف</th><th>الفرع</th><th>ساعات العمل</th><th>حضور</th><th>غياب</th><th>إجازة</th><th>تأخير</th><th>انصراف مبكر</th><th>إضافي معتمد</th><th>نقص</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><div class="table-person">{{ avatar(r.employee.full_name) }}<div><strong>{{ r.employee.full_name }}</strong><small>{{ r.employee.employee_no }}</small></div></div></td>
+            <td>{{ r.employee.branch_name or '—' }}</td>
+            <td class="num"><strong>{{ r.worked_hours }}</strong></td>
+            <td class="num">{{ r.present_days }}</td>
+            <td class="num">{{ r.absent_days }}</td>
+            <td class="num">{{ r.leave_days }}</td>
+            <td class="num">{{ r.late_minutes|minutes }}</td>
+            <td class="num">{{ r.early_minutes|minutes }}</td>
+            <td class="num">{{ r.approved_overtime_hours }}</td>
+            <td class="num">{{ r.short_minutes|minutes }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="10" class="table-empty">لا توجد بيانات رواتب.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+{% elif f.type == 'audit' %}
+  <div class="card">
+    <div class="card-head">
+      <h3>{{ icon('shield') }} سجل التدقيق</h3>
+      <form class="search-form" method="get">
+        <input type="hidden" name="type" value="audit">
+        <input type="hidden" name="from" value="{{ f.start.isoformat() }}">
+        <input type="hidden" name="to" value="{{ f.end.isoformat() }}">
+        <input type="text" name="action" value="{{ action }}" placeholder="نوع الإجراء مثل leave.approve">
+        <button class="btn btn-soft btn-sm" type="submit">{{ icon('search') }}</button>
+      </form>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table table-mono">
+        <thead><tr><th>الوقت</th><th>المستخدم</th><th>الإجراء</th><th>الكيان</th><th>المعرف</th><th>التفاصيل</th><th>IP</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td class="num">{{ r.created_at|datetime }}</td>
+            <td><strong>{{ r.username or '—' }}</strong></td>
+            <td><span class="pill">{{ r.action }}</span></td>
+            <td>{{ r.entity }}</td>
+            <td class="num text-xs">{{ r.entity_id or '—' }}</td>
+            <td class="text-xs ltr" style="max-width:340px;overflow:hidden;text-overflow:ellipsis">{{ (r.new_value or r.old_value or '')[:160] }}</td>
+            <td class="ltr text-xs">{{ r.ip or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="table-empty">لا توجد سجلات تدقيق.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="table-foot"><span>{{ rows|length }} سجل (الحد الأقصى 1000)</span><span>سجل غير قابل للتعديل</span></div>
+  </div>
+{% endif %}
+{% endblock %}

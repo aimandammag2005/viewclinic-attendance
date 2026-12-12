@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar, empty %}
+{% block content %}
+{% set can_decide = current_user.role in ['admin','hr','manager'] %}
+<div class="page-head">
+  <div><h2>العمل الإضافي</h2><p>طلبات الساعات الإضافية واعتمادها.</p></div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('overtime.index', status='pending') }}">{{ icon('clock') }} المعلّقة</a>
+  </div>
+</div>
+
+<div class="grid-2-1 mb-3">
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('timer') }} طلب عمل إضافي</h3></div>
+    <form class="card-body" method="post" action="{{ url_for('overtime.new') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="inline-form">
+        {% if current_user.role in ['admin','hr'] %}
+        <label class="field"><span class="field-label">الموظف</span>
+          <select name="employee_id" required>{% for e in employees %}<option value="{{ e.id }}">{{ e.full_name }}</option>{% endfor %}</select>
+        </label>
+        {% endif %}
+        <label class="field" style="max-width:160px"><span class="field-label">التاريخ</span><input type="date" name="work_date" value="{{ today_iso }}" required></label>
+        <label class="field" style="max-width:130px"><span class="field-label">من</span><input type="time" name="start_time" value="17:00" required></label>
+        <label class="field" style="max-width:130px"><span class="field-label">إلى</span><input type="time" name="end_time" value="19:00" required></label>
+        <label class="field" style="flex:2"><span class="field-label">السبب</span><input type="text" name="reason" placeholder="سبب العمل الإضافي..." required></label>
+        <button class="btn btn-primary" type="submit">{{ icon('plus') }} إرسال</button>
+      </div>
+    </form>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('info') }} ملاحظة</h3></div>
+    <div class="card-body"><div class="notice">{{ icon('info') }}<span>تُحتسب الساعات تلقائياً من وقت البداية والنهاية، ويجب اعتمادها قبل احتسابها في التقارير.</span></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h3>{{ icon('list') }} سجل الطلبات</h3>
+    <div class="row wrap" style="gap:5px">
+      <a class="btn btn-ghost btn-sm {{ 'btn-soft' if not status }}" href="{{ url_for('overtime.index') }}">الكل</a>
+      <a class="btn btn-ghost btn-sm {{ 'btn-soft' if status == 'pending' }}" href="{{ url_for('overtime.index', status='pending') }}">معلّقة</a>
+      <a class="btn btn-ghost btn-sm {{ 'btn-soft' if status == 'approved' }}" href="{{ url_for('overtime.index', status='approved') }}">معتمدة</a>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>الموظف</th><th>التاريخ</th><th>الفترة</th><th>الساعات</th><th>السبب</th><th>الحالة</th><th></th></tr></thead>
+      <tbody>
+      {% for r in requests %}
+        <tr>
+          <td><div class="table-person">{{ avatar(r.full_name) }}<div><strong>{{ r.full_name }}</strong><small>{{ r.employee_no }} · {{ r.branch_name or '—' }}</small></div></div></td>
+          <td class="num">{{ r.work_date|short_date }}<span class="sub">{{ r.work_date|day_name }}</span></td>
+          <td class="num">{{ r.start_time }} → {{ r.end_time }}</td>
+          <td class="num"><strong>{{ r.hours }}</strong></td>
+          <td class="text-xs">{{ r.reason or '—' }}</td>
+          <td>{{ badge(r.status) }}{% if r.decided_by_name %}<span class="sub">{{ r.decided_by_name }}</span>{% endif %}</td>
+          <td class="table-actions">
+            {% if can_decide and r.status == 'pending' %}
+            <form method="post" action="{{ url_for('overtime.decide', request_id=r.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="approve">
+              <button class="icon-btn" type="submit" title="اعتماد" style="color:var(--green)">{{ icon('check') }}</button>
+            </form>
+            <form method="post" action="{{ url_for('overtime.decide', request_id=r.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="reject">
+              <button class="icon-btn" type="submit" title="رفض" style="color:var(--red)">{{ icon('x') }}</button>
+            </form>
+            {% elif r.status == 'pending' and r.employee_id == current_user.employee_id %}
+            <form method="post" action="{{ url_for('overtime.cancel', request_id=r.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button class="btn btn-ghost btn-sm" type="submit">إلغاء</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="table-empty">{{ empty('لا توجد طلبات إضافي', 'أضف طلباً من النموذج أعلاه.', 'timer') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar, empty %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>سجل الحضور اليومي</h2>
+    <p>{{ d|day_name }} · {{ d|ar_date }} — {{ rows|length }} موظف</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('attendance.export_csv', date=d.isoformat(), branch=branch_id, department=department_id) }}">{{ icon('download') }} تصدير</a>
+    <a class="btn btn-ghost" href="{{ url_for('attendance.events') }}">{{ icon('list') }} سجل العمليات</a>
+    {% if current_user.role in ['admin','hr','manager'] %}
+    <a class="btn btn-ghost" href="{{ url_for('attendance.manual') }}">{{ icon('edit') }} إدخال يدوي</a>
+    {% endif %}
+    {% if current_user.role in ['admin','hr'] %}
+    <form method="post" action="{{ url_for('attendance.recompute') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="date" value="{{ d.isoformat() }}">
+      <button class="btn btn-primary" type="submit">{{ icon('refresh') }} إعادة احتساب</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="stats-grid mb-3">
+  <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-green">{{ icon('check-circle') }}</span></div><div class="stat-value">{{ counts.get('present', 0) }}</div><div class="stat-label">حاضر</div></div>
+  <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-amber">{{ icon('clock') }}</span></div><div class="stat-value">{{ counts.get('late', 0) }}</div><div class="stat-label">متأخر</div></div>
+  <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-red">{{ icon('x-circle') }}</span></div><div class="stat-value">{{ counts.get('absent', 0) }}</div><div class="stat-label">غائب</div></div>
+  <div class="stat-card"><div class="stat-top"><span class="stat-icon tone-info">{{ icon('calendar') }}</span></div><div class="stat-value">{{ counts.get('leave', 0) }}</div><div class="stat-label">إجازة</div></div>
+</div>
+
+<form class="filters-bar" method="get">
+  <div class="search-form">
+    <span class="input-wrap"><span class="input-icon">{{ icon('search') }}</span><input type="text" name="q" value="{{ q }}" placeholder="ابحث عن موظف..."></span>
+    <input type="date" name="date" value="{{ d.isoformat() }}" style="max-width:170px">
+    <select name="branch">
+      <option value="">كل الفروع</option>
+      {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if branch_id == b.id }}>{{ b.name }}</option>{% endfor %}
+    </select>
+    <select name="department">
+      <option value="">كل الأقسام</option>
+      {% for dp in departments %}<option value="{{ dp.id }}" {{ 'selected' if department_id == dp.id }}>{{ dp.name }}</option>{% endfor %}
+    </select>
+    <select name="status">
+      <option value="">كل الحالات</option>
+      {% for key in ['present','late','absent','leave','incomplete','off','holiday','pending'] %}
+      <option value="{{ key }}" {{ 'selected' if status == key }}>{{ key|status_label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-soft" type="submit">{{ icon('search') }} تصفية</button>
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>الموظف</th><th>الفرع</th><th>أول حضور</th><th>آخر انصراف</th><th>ساعات العمل</th><th>التأخير</th><th>إضافي</th><th>الحالة</th><th>ملاحظات</th></tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td>
+            <div class="table-person">
+              {{ avatar(r.employee_name) }}
+              <div><strong>{{ r.employee_name }}</strong><small>{{ r.employee_no }} · {{ r.job_title or '—' }}</small></div>
+            </div>
+          </td>
+          <td>{{ r.branch_name or '—' }}<span class="sub">{{ r.department_name or '' }}</span></td>
+          <td class="num">{{ r.first_in|time }}</td>
+          <td class="num">{{ r.last_out|time }}</td>
+          <td class="num"><strong>{{ r.worked_minutes|minutes }}</strong></td>
+          <td class="num">{{ r.late_minutes|minutes }}</td>
+          <td class="num">{{ r.overtime_minutes|minutes }}</td>
+          <td>{{ badge(r.status) }}</td>
+          <td class="text-xs">{{ r.note or '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" class="table-empty">{{ empty('لا توجد بيانات لهذا اليوم', 'جرّب تغيير التاريخ أو معايير التصفية.', 'clock') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-foot"><span>عدد الصفوف: {{ rows|length }}</span><span>{{ d|ar_date }}</span></div>
+</div>
+{% endblock %}

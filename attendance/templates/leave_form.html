@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block content %}
+<div class="page-head">
+  <div><h2>طلب إجازة</h2><p>قدّم طلب إجازة جديد وسيُرسل للاعتماد حسب الصلاحيات.</p></div>
+  <div class="page-actions"><a class="btn btn-ghost" href="{{ url_for('leaves.index') }}">{{ icon('arrow-right') }} رجوع</a></div>
+</div>
+
+<div class="grid-2-1">
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('calendar') }} بيانات الطلب</h3></div>
+    <form class="card-body" method="post">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        {% if current_user.role in ['admin','hr'] %}
+        <label class="field span-2">
+          <span class="field-label">الموظف</span>
+          <select name="employee_id" required>
+            <option value="">اختر الموظف</option>
+            {% for e in employees %}<option value="{{ e.id }}" {{ 'selected' if form.get('employee_id')|string == e.id|string }}>{{ e.full_name }} ({{ e.employee_no }})</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <label class="field span-2">
+          <span class="field-label">نوع الإجازة</span>
+          <select name="leave_type_id" required>
+            <option value="">اختر النوع</option>
+            {% for t in types %}<option value="{{ t.id }}" data-doc="{{ t.requires_document }}" {{ 'selected' if form.get('leave_type_id')|string == t.id|string }}>{{ t.name }}{% if t.annual_quota_days %} — {{ t.annual_quota_days }} يوم{% endif %}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="field"><span class="field-label">من تاريخ</span><input type="date" name="start_date" value="{{ form.get('start_date', today_iso) }}" required></label>
+        <label class="field"><span class="field-label">إلى تاريخ</span><input type="date" name="end_date" value="{{ form.get('end_date', today_iso) }}" required></label>
+        <label class="field span-2"><span class="field-label">سبب الإجازة</span><textarea name="reason" placeholder="اذكر سبب الإجازة...">{{ form.get('reason', '') }}</textarea></label>
+        <label class="field span-2"><span class="field-label">اسم المستند المرفق (إن وجد)</span><input type="text" name="document_name" value="{{ form.get('document_name', '') }}" placeholder="مثال: تقرير طبي.pdf"><span class="field-hint">بعض أنواع الإجازات تتطلب مستنداً، ويُكتفى باسم المستند في هذا الإصدار.</span></label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">{{ icon('check') }} إرسال الطلب</button>
+        <a class="btn btn-ghost" href="{{ url_for('leaves.index') }}">إلغاء</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('info') }} ملاحظات</h3></div>
+    <div class="card-body">
+      <div class="notice mb-2">{{ icon('calendar') }}<span>تُحتسب أيام الإجازة حسب أيام العمل الفعلية للموظف، مع استثناء العطلات الرسمية.</span></div>
+      <div class="notice warning">{{ icon('alert') }}<span>لا يمكن تقديم طلب بأثر رجعي يتجاوز 30 يوماً، ويجب ألا يتجاوز الرصيد المتاح.</span></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

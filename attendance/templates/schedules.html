@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar, empty %}
+{% set days = [(1,'الاثنين'),(2,'الثلاثاء'),(3,'الأربعاء'),(4,'الخميس'),(5,'الجمعة'),(6,'السبت'),(7,'الأحد')] %}
+{% block content %}
+<div class="page-head">
+  <div><h2>الجداول والورديات</h2><p>أنشئ ورديات مرنة ووزّعها على الموظفين مع دعم الورديات الليلية.</p></div>
+</div>
+
+<div class="grid-2-1">
+  <div class="schedule-grid">
+    {% for s in schedules %}
+    <div class="schedule-card {{ 'inactive' if not s.active }}">
+      <div class="schedule-top">
+        <h3>{{ s.name }}</h3>
+        {% if s.active %}<span class="badge badge-success">مفعّلة</span>{% else %}<span class="badge badge-muted">معطّلة</span>{% endif %}
+      </div>
+      <div class="schedule-time ltr">{{ s.start_time }} <span>←</span> {{ s.end_time }}</div>
+      <div class="schedule-meta">
+        <span class="pill">{{ icon('timer') }} سماح {{ s.grace_minutes }} د</span>
+        <span class="pill">{{ icon('coffee') }} استراحة {{ s.break_minutes }} د</span>
+        <span class="pill">{{ icon('sparkles') }} إضافي بعد {{ s.overtime_after_minutes }} د</span>
+      </div>
+      <div class="schedule-meta mt-2">
+        <span class="pill">{{ icon('calendar') }} {{ s.workdays|workdays_labels }}</span>
+      </div>
+
+      <div class="assignment-list mt-2">
+        <p class="text-xs text-muted">الموظفون المعيّنون ({{ assignments.get(s.name, [])|length }})</p>
+        {% for a in assignments.get(s.name, [])[:4] %}
+        <div class="assignment-row"><span class="avatar sm">{{ a.full_name|initials }}</span><div><strong>{{ a.full_name }}</strong><small>منذ {{ a.effective_from|short_date }}</small></div></div>
+        {% else %}
+        <p class="text-xs text-muted">لا يوجد موظفون معيّنون.</p>
+        {% endfor %}
+      </div>
+
+      {% if current_user.role in ['admin','hr'] %}
+      <details class="mt-2">
+        <summary class="btn btn-ghost btn-sm btn-block">{{ icon('edit') }} تعديل الوردية</summary>
+        <form method="post" action="{{ url_for('schedules.update', schedule_id=s.id) }}" class="mt-2">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:9px">
+            <label class="field span-2"><span class="field-label">الاسم</span><input type="text" name="name" value="{{ s.name }}"></label>
+            <label class="field"><span class="field-label">البداية</span><input type="time" name="start_time" value="{{ s.start_time }}"></label>
+            <label class="field"><span class="field-label">النهاية</span><input type="time" name="end_time" value="{{ s.end_time }}"></label>
+            <label class="field"><span class="field-label">سماح (د)</span><input type="number" name="grace_minutes" value="{{ s.grace_minutes }}"></label>
+            <label class="field"><span class="field-label">استراحة (د)</span><input type="number" name="break_minutes" value="{{ s.break_minutes }}"></label>
+            <label class="field"><span class="field-label">إضافي بعد (د)</span><input type="number" name="overtime_after_minutes" value="{{ s.overtime_after_minutes }}"></label>
+          </div>
+          <div class="checkbox-grid mt-2">
+            {% for num, label in days %}
+            <label><input type="checkbox" name="workdays" value="{{ num }}" {{ 'checked' if num|string in s.workdays.split(',') }}> {{ label }}</label>
+            {% endfor %}
+          </div>
+          <button class="btn btn-primary btn-sm btn-block mt-2" type="submit">{{ icon('check') }} حفظ</button>
+        </form>
+        <form method="post" action="{{ url_for('schedules.toggle', schedule_id=s.id) }}" class="mt-2">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-ghost btn-sm btn-block" type="submit">{{ icon('refresh') }} {{ 'تعطيل' if s.active else 'تفعيل' }}</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="card"><div class="table-empty">{{ empty('لا توجد ورديات', 'أضف أول وردية من النموذج المجاور.', 'clock') }}</div></div>
+    {% endfor %}
+  </div>
+
+  <div class="stack">
+    {% if current_user.role in ['admin','hr'] %}
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('plus') }} وردية جديدة</h3></div>
+      <form class="card-body" method="post" action="{{ url_for('schedules.create') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label class="field"><span class="field-label">اسم الوردية</span><input type="text" name="name" placeholder="مثال: الوردية الصباحية" required></label>
+        <div class="form-grid mt-2" style="grid-template-columns:1fr 1fr;gap:9px">
+          <label class="field"><span class="field-label">البداية</span><input type="time" name="start_time" value="08:00" required></label>
+          <label class="field"><span class="field-label">النهاية</span><input type="time" name="end_time" value="17:00" required></label>
+          <label class="field"><span class="field-label">سماح (د)</span><input type="number" name="grace_minutes" value="15"></label>
+          <label class="field"><span class="field-label">استراحة (د)</span><input type="number" name="break_minutes" value="60"></label>
+          <label class="field span-2"><span class="field-label">إضافي بعد (د)</span><input type="number" name="overtime_after_minutes" value="30"></label>
+        </div>
+        <div class="checkbox-grid mt-2">
+          {% for num, label in days %}
+          <label><input type="checkbox" name="workdays" value="{{ num }}" {{ 'checked' if num in [7,1,2,3,4] }}> {{ label }}</label>
+          {% endfor %}
+        </div>
+        <button class="btn btn-primary btn-block mt-2" type="submit">{{ icon('plus') }} إضافة الوردية</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('users') }} تعيين وردية</h3></div>
+      <form class="card-body" method="post" action="{{ url_for('schedules.assign') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label class="field"><span class="field-label">الوردية</span>
+          <select name="schedule_id" required>{% for s in schedules if s.active %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+        </label>
+        <label class="field mt-2"><span class="field-label">الموظفون</span>
+          <select name="employee_ids" multiple size="7" style="min-height:150px">
+            {% for e in employees %}<option value="{{ e.id }}">{{ e.full_name }} ({{ e.employee_no }})</option>{% endfor %}
+          </select>
+        </label>
+        <label class="field mt-2"><span class="field-label">اعتباراً من</span><input type="date" name="effective_from" value="{{ today_iso }}"></label>
+        <button class="btn btn-primary btn-block mt-2" type="submit">{{ icon('check') }} تعيين للمحددين</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

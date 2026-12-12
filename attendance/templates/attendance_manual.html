@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar, empty %}
+{% block content %}
+<div class="page-head">
+  <div><h2>إدخال حضور يدوي</h2><p>أضف عملية حضور أو انصراف نيابة عن موظف مع توثيق السبب.</p></div>
+  <div class="page-actions"><a class="btn btn-ghost" href="{{ url_for('attendance.index', date=d.isoformat()) }}">{{ icon('arrow-right') }} سجل اليوم</a></div>
+</div>
+
+<div class="grid-2-1">
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('edit') }} عملية جديدة</h3></div>
+    <form class="card-body" method="post">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <label class="field span-2">
+          <span class="field-label">الموظف</span>
+          <select name="employee_id" required>
+            <option value="">اختر الموظف</option>
+            {% for e in employees %}<option value="{{ e.id }}">{{ e.full_name }} ({{ e.employee_no }})</option>{% endfor %}
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">نوع العملية</span>
+          <select name="event_type">
+            <option value="in">حضور</option>
+            <option value="out">انصراف</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">التاريخ</span>
+          <input type="date" name="date" value="{{ d.isoformat() }}" required>
+        </label>
+        <label class="field">
+          <span class="field-label">الوقت</span>
+          <input type="time" name="time" value="08:00" required>
+        </label>
+        <label class="field span-2">
+          <span class="field-label">سبب الإدخال اليدوي <span class="text-danger">*</span></span>
+          <textarea name="reason" placeholder="مثال: تعذّر الجهاز، إجازة نظام قديم، تصحيح إداري..." required></textarea>
+        </label>
+      </div>
+      <button class="btn btn-primary mt-3" type="submit">{{ icon('check') }} حفظ العملية</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('info') }} ضوابط الإدخال اليدوي</h3></div>
+    <div class="card-body">
+      <div class="notice warning mb-2">{{ icon('shield') }}<span>كل إدخال يدوي يُسجّل في سجل التدقيق مع هوية المستخدم والسبب.</span></div>
+      <ul class="info-list" style="grid-template-columns:1fr;list-style:none;padding:0;margin:0">
+        <li class="info-item"><span>الحد الأقصى للمستقبل</span><strong>5 دقائق</strong></li>
+        <li class="info-item"><span>وقت الخادم</span><strong>هو المرجع</strong></li>
+        <li class="info-item"><span>التزامن</span><strong>يُعاد احتساب الملخص</strong></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-head"><h3>{{ icon('list') }} عمليات {{ d|ar_date }}</h3></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>الموظف</th><th>العملية</th><th>الوقت</th><th>المصدر</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td><div class="table-person">{{ avatar(r.full_name) }}<div><strong>{{ r.full_name }}</strong><small>{{ r.employee_no }}</small></div></div></td>
+          <td>{% if r.event_type == 'in' %}<span class="badge badge-success">حضور</span>{% else %}<span class="badge badge-info">انصراف</span>{% endif %}</td>
+          <td class="num">{{ r.event_time|time }}</td>
+          <td>{{ r.source|source_label }}</td>
+          <td>{{ badge(r.verification_status) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="table-empty">لا توجد عمليات في هذا اليوم.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

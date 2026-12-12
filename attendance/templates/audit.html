@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, empty %}
+{% block content %}
+<div class="page-head">
+  <div><h2>سجل التدقيق</h2><p>سجل غير قابل للتعديل لكل العمليات الحساسة — من قام بماذا ومتى.</p></div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('reports.index', type='audit', **{'from': start.isoformat(), 'to': end.isoformat()}) }}">{{ icon('chart') }} تقرير التدقيق</a>
+  </div>
+</div>
+
+<form class="filters-bar" method="get">
+  <div class="search-form">
+    <span class="input-wrap"><span class="input-icon">{{ icon('search') }}</span><input type="text" name="q" value="{{ q }}" placeholder="ابحث في الكيان أو القيم..."></span>
+    <input type="date" name="from" value="{{ start.isoformat() }}" style="max-width:160px">
+    <input type="date" name="to" value="{{ end.isoformat() }}" style="max-width:160px">
+    <select name="action">
+      <option value="">كل الإجراءات</option>
+      {% for a in ['login','logout','attendance','leave','overtime','correction','employee','user','settings','biometric','kiosk','report','payroll','backup'] %}
+      <option value="{{ a }}" {{ 'selected' if action == a }}>{{ a }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-soft" type="submit">{{ icon('search') }} تصفية</button>
+  </div>
+</form>
+
+<div class="card">
+  <div class="card-head"><h3>{{ icon('shield') }} الأحداث</h3><span class="text-sm text-muted">{{ rows|length }} سجل · {{ start|short_date }} → {{ end|short_date }}</span></div>
+  <div class="table-wrap">
+    <table class="data-table table-mono">
+      <thead><tr><th>الوقت</th><th>المستخدم</th><th>الإجراء</th><th>الكيان</th><th>المعرف</th><th>القيمة السابقة</th><th>القيمة الجديدة</th><th>IP</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="num">{{ r.created_at|datetime }}</td>
+          <td><strong>{{ r.user_full_name or r.username or 'النظام' }}</strong>{% if r.username %}<span class="sub ltr">{{ r.username }}</span>{% endif %}</td>
+          <td><span class="pill">{{ r.action }}</span></td>
+          <td>{{ r.entity }}</td>
+          <td class="num text-xs">{{ r.entity_id or '—' }}</td>
+          <td class="text-xs ltr truncate" title="{{ r.old_value or '' }}">{{ r.old_value or '—' }}</td>
+          <td class="text-xs ltr truncate" title="{{ r.new_value or '' }}">{{ r.new_value or '—' }}</td>
+          <td class="ltr text-xs">{{ r.ip or '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="table-empty">{{ empty('لا توجد سجلات', 'جرّب توسيع الفترة أو تغيير البحث.', 'shield') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-foot"><span>الحد الأقصى 1000 سجل</span><span>غير قابل للتعديل أو الحذف</span></div>
+</div>
+{% endblock %}

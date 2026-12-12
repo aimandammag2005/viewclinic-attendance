@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block content %}
+<div class="page-head">
+  <div><h2>إعدادات النظام</h2><p>سياسات الدوام والتحقق ومنع التكرار على مستوى الشركة.</p></div>
+  <div class="page-actions">
+    {% if current_user.role == 'admin' %}
+    <a class="btn btn-ghost" href="{{ url_for('admin.backup') }}">{{ icon('database') }} نسخة احتياطية</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if current_user.role == 'admin' %}
+<form method="post" class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <div class="card-head"><h3>{{ icon('settings') }} سياسات الحضور</h3><span class="badge badge-info">مدير النظام</span></div>
+  <div class="card-body">
+    <div class="settings-grid">
+      {% for key, field in fields.items() %}
+        {% set label = field[0] %}
+        {% set kind = field[1] %}
+        {% set value = values.get(key, '') %}
+        <div class="setting-row">
+          <div class="setting-label">
+            <strong>{{ label }}</strong>
+            <small class="ltr">{{ key }}</small>
+          </div>
+          <div class="setting-control">
+            {% if kind == 'bool' %}
+              <label class="switch">
+                <input type="checkbox" name="{{ key }}" value="1" {{ 'checked' if value == '1' }}>
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+                <span class="switch-text">{{ 'مفعّل' if value == '1' else 'معطّل' }}</span>
+              </label>
+            {% elif kind == 'number' %}
+              <input type="number" name="{{ key }}" value="{{ value }}" min="0" max="1440">
+            {% else %}
+              <input type="text" name="{{ key }}" value="{{ value }}">
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card-foot">
+    <div class="form-actions" style="border:0;margin:0;padding:0">
+      <button class="btn btn-primary" type="submit">{{ icon('check') }} حفظ الإعدادات</button>
+      <span class="text-sm text-muted">كل تعديل يُسجَّل في سجل التدقيق بالقيم القديمة والجديدة.</span>
+    </div>
+  </div>
+</form>
+{% else %}
+<div class="card">
+  <div class="card-head"><h3>{{ icon('settings') }} سياسات الحضور</h3><span class="badge badge-muted">قراءة فقط</span></div>
+  <div class="card-body">
+    <div class="info-list">
+      {% for key, field in fields.items() %}
+      <div class="info-item"><span>{{ field[0] }}</span><strong>{{ values.get(key, '—') }}</strong></div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid-2 mt-3">
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('fingerprint') }} الخصوصية والبيومترية</h3></div>
+    <div class="card-body">
+      <div class="notice success mb-2">{{ icon('shield') }}<span>لا تُخزَّن صور خام إطلاقاً. يُحفظ فقط قالب مشفّر وبصمة إطار التحقق لأغراض التدقيق.</span></div>
+      <ul class="plain-list">
+        <li>{{ icon('check') }} التحقق بالوجه اختياري ويتطلب موافقة صريحة موثقة.</li>
+        <li>{{ icon('check') }} فحص الحيوية إلزامي عند تفعيل الوجه.</li>
+        <li>{{ icon('check') }} مسار بديل دائم: رمز PIN أو التسجيل عبر الحساب.</li>
+        <li>{{ icon('check') }} إلغاء التفعيل يحذف القالب النشط فوراً.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('clock') }} ضوابط الدوام</h3></div>
+    <div class="card-body">
+      <ul class="plain-list">
+        <li>{{ icon('check') }} وقت الخادم هو المرجع الوحيد، ويُهمل وقت الجهاز.</li>
+        <li>{{ icon('check') }} منع التسجيل المكرر خلال النافذة المحددة.</li>
+        <li>{{ icon('check') }} دعم الورديات الليلية التي تعبر منتصف الليل.</li>
+        <li>{{ icon('check') }} التصحيحات والإدخال اليدوي يتطلبان سبباً موثقاً.</li>
+      </ul>
+      <div class="notice mt-2">{{ icon('info') }}<span>إعدادات الشركة الحالية مطبّقة على كل الفروع والموظفين.</span></div>
+    </div>
+  </div>
+</div>
+<div class="card mt-3">
+  <div class="card-head">
+    <h3>الملف الشخصي والأمان</h3>
+    <span class="badge badge-info">حساب المدير</span>
+  </div>
+
+  <div class="card-body">
+    <div class="info-list">
+      <div class="info-item">
+        <span>اسم المدير</span>
+        <strong>
+          <a href="{{ url_for('auth.profile') }}">
+            {{ current_user.full_name }}
+          </a>
+        </strong>
+      </div>
+
+      <div class="info-item">
+        <span>اسم المستخدم</span>
+        <strong>{{ current_user.username }}</strong>
+      </div>
+    </div>
+
+    <p class="text-muted mt-2">
+      اضغط على اسم المدير لفتح صفحة تغيير كلمة المرور.
+    </p>
+  </div>
+</div>
+{% endblock %}

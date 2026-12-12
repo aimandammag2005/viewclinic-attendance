@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar, empty %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>إدارة الموظفين</h2>
+    <p>{{ employees|length }} موظف {{ 'مؤرشف' if state == 'archived' else 'نشط' }} في نطاقك</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('employees.export_csv') }}">{{ icon('download') }} تصدير CSV</a>
+    {% if current_user.role in ['admin','hr'] %}
+    <a class="btn btn-ghost" href="{{ url_for('employees.import_csv') }}">{{ icon('upload') }} استيراد</a>
+    <a class="btn btn-primary" href="{{ url_for('employees.create') }}">{{ icon('plus') }} إضافة موظف</a>
+    {% endif %}
+  </div>
+</div>
+
+<form class="filters-bar" method="get">
+  <div class="search-form">
+    <span class="input-wrap">
+      <span class="input-icon">{{ icon('search') }}</span>
+      <input type="text" name="q" value="{{ q }}" placeholder="ابحث بالاسم أو رقم الموظف أو المسمى...">
+    </span>
+    <select name="branch">
+      <option value="">كل الفروع</option>
+      {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if branch_id == b.id }}>{{ b.name }}</option>{% endfor %}
+    </select>
+    <select name="department">
+      <option value="">كل الأقسام</option>
+      {% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if department_id == d.id }}>{{ d.name }}</option>{% endfor %}
+    </select>
+    <select name="state">
+      <option value="active" {{ 'selected' if state == 'active' }}>النشطون</option>
+      <option value="archived" {{ 'selected' if state == 'archived' }}>المؤرشفون</option>
+      <option value="all" {{ 'selected' if state == 'all' }}>الكل</option>
+    </select>
+    <button class="btn btn-soft" type="submit">{{ icon('search') }} بحث</button>
+    {% if q or branch_id or department_id %}<a class="btn btn-ghost" href="{{ url_for('employees.index') }}">{{ icon('refresh') }}</a>{% endif %}
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>الموظف</th><th>رقم الموظف</th><th>الفرع</th><th>القسم</th><th>المسمى الوظيفي</th><th>الوردية</th><th>الحالة</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for e in employees %}
+        <tr>
+          <td>
+            <div class="table-person">
+              {{ avatar(e.full_name) }}
+              <div><strong>{{ e.full_name }}</strong><small>{{ e.email or e.phone or '—' }}</small></div>
+            </div>
+          </td>
+          <td class="num">{{ e.employee_no }}</td>
+          <td>{{ e.branch_name or '—' }}</td>
+          <td>{{ e.department_name or '—' }}</td>
+          <td>{{ e.job_title or '—' }}</td>
+          <td><span class="pill">{{ icon('clock') }} {{ e.schedule_name or 'غير معيّنة' }}</span></td>
+          <td>{{ badge(e.status) }}</td>
+          <td class="table-actions">
+            <a class="icon-btn" href="{{ url_for('employees.detail', employee_id=e.id) }}" title="عرض">{{ icon('eye') }}</a>
+            {% if current_user.role in ['admin','hr'] %}
+            <a class="icon-btn" href="{{ url_for('employees.edit', employee_id=e.id) }}" title="تعديل">{{ icon('edit') }}</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="table-empty">{{ empty('لا يوجد موظفون', 'جرّب تعديل البحث أو أضف موظفاً جديداً.', 'users') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-foot"><span>إجمالي النتائج: {{ employees|length }}</span><span>{{ brand_name }} · إدارة الموظفين</span></div>
+</div>
+{% endblock %}

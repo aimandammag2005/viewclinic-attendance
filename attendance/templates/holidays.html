@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, empty %}
+{% block content %}
+<div class="page-head">
+  <div><h2>العطلات الرسمية</h2><p>أيام العطل التي لا تُحتسب ضمن أيام العمل أو الغياب.</p></div>
+  <div class="page-actions"><a class="btn btn-ghost" href="{{ url_for('attendance.index') }}">{{ icon('clock') }} سجل الحضور</a></div>
+</div>
+
+<div class="grid-2-1">
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('sun') }} قائمة العطلات</h3><span class="text-sm text-muted">{{ rows|length }} عطلة</span></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>العطلة</th><th>التاريخ</th><th>اليوم</th><th>النطاق</th><th></th></tr></thead>
+        <tbody>
+        {% for h in rows %}
+          <tr>
+            <td><strong>{{ h.name }}</strong></td>
+            <td class="num">{{ h.date|short_date }}<span class="sub">{{ h.date|ar_date }}</span></td>
+            <td>{{ h.date|day_name }}</td>
+            <td>{% if h.branch_name %}<span class="pill">{{ icon('building') }} {{ h.branch_name }}</span>{% else %}<span class="badge badge-info">كل الفروع</span>{% endif %}</td>
+            <td>
+              {% if current_user.role in ['admin','hr'] %}
+              <form method="post" action="{{ url_for('admin.delete_holiday', holiday_id=h.id) }}">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <button class="icon-btn" type="submit" title="حذف" style="color:var(--red)">{{ icon('trash') }}</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="table-empty">{{ empty('لا توجد عطلات مسجلة', 'أضف العطلات الرسمية من النموذج المجاور.', 'sun') }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="stack">
+    {% if current_user.role in ['admin','hr'] %}
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('plus') }} إضافة عطلة</h3></div>
+      <form class="card-body" method="post" action="{{ url_for('admin.add_holiday') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label class="field"><span class="field-label">اسم العطلة</span><input type="text" name="name" required placeholder="مثال: اليوم الوطني"></label>
+        <label class="field mt-2"><span class="field-label">التاريخ</span><input type="date" name="date" value="{{ today_iso }}" required></label>
+        <label class="field mt-2"><span class="field-label">الفرع (اختياري)</span>
+          <select name="branch_id">
+            <option value="">كل الفروع</option>
+            {% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <button class="btn btn-primary btn-block mt-3" type="submit">{{ icon('check') }} حفظ العطلة</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('info') }} كيف تُحتسب؟</h3></div>
+      <div class="card-body">
+        <div class="notice mb-2">{{ icon('calendar') }}<span>يظهر يوم العطلة بحالة «عطلة رسمية» ولا يُحتسب غياباً أو تأخيراً.</span></div>
+        <div class="notice warning">{{ icon('alert') }}<span>إذا سجّل الموظف حضوراً في يوم عطلة، تُحتسب ساعاته كعمل إضافي حسب سياسة الشركة.</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

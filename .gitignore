@@ -1,0 +1,37 @@
+# قاعدة البيانات والنسخ الاحتياطية
+instance/
+instance_backup/
+*.db
+*.sqlite
+*.sqlite3
+
+# ملفات بايثون المؤقتة
+__pycache__/
+*.py[cod]
+*.pyo
+
+# البيئات الافتراضية
+venv/
+.venv/
+env/
+
+# الأسرار وإعدادات البيئة
+.env
+.env.*
+
+# ملفات النظام والمحررات
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# السجلات
+*.log
+logs/
+
+# سكربت إعادة ضبط كلمة المرور
+reset_viewadmin_password.py
+
+# استبعاد صور اختبار الوجه وسكربت التهيئة
+tests/fixtures/*.jpg
+setup_viewclinic.py

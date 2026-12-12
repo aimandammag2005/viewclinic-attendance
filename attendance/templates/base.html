@@ -1,0 +1,194 @@
+{% from "_macros.html" import icon, badge, avatar, empty %}
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16356e">
+  <title>{{ page_title or 'لوحة التحكم' }} · {{ brand_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="app-body">
+{% set ep = request.endpoint or '' %}
+{% set role = current_user.role if current_user else '' %}
+{% set is_org = role in ['admin','hr','manager','auditor'] %}
+<div class="app-shell">
+  <div class="sidebar-backdrop" data-sidebar-close></div>
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="{{ url_for('dashboard.index') }}">
+      <span class="brand-mark">
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <path d="M10 31c4.5-12 9.5-12 14 0s9.5 12 14 0" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+          <circle cx="33" cy="14" r="3.2" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="brand-text"><strong>{{ brand_name }}</strong><small>إدارة الحضور والانصراف</small></span>
+    </a>
+
+    <nav class="side-nav">
+      <p class="nav-label">الرئيسية</p>
+      <a class="nav-link {{ 'active' if ep == 'dashboard.index' }}" href="{{ url_for('dashboard.index') }}">
+        {{ icon('home') }} <span>لوحة التحكم</span>
+      </a>
+
+      {% if role != 'admin' %}
+      <p class="nav-label">الحضور</p>
+      {% if is_org %}
+      <a class="nav-link {{ 'active' if ep in ['attendance.index','attendance.events','attendance.manual'] }}" href="{{ url_for('attendance.index') }}">
+        {{ icon('clock') }} <span>سجل الحضور اليومي</span>
+      </a>
+      {% endif %}
+      {% if current_user.employee_id %}
+      <a class="nav-link {{ 'active' if ep == 'attendance.me' }}" href="{{ url_for('attendance.me') }}">
+        {{ icon('fingerprint') }} <span>تسجيل حضوري</span>
+      </a>
+      {% endif %}
+      <a class="nav-link {{ 'active' if ep in ['corrections.index','corrections.new'] }}" href="{{ url_for('corrections.index') }}">
+        {{ icon('clipboard') }} <span>طلبات التصحيح</span>
+      </a>
+      <a class="nav-link {{ 'active' if ep in ['overtime.index'] }}" href="{{ url_for('overtime.index') }}">
+        {{ icon('timer') }} <span>العمل الإضافي</span>
+      </a>
+      {% endif %}
+
+      {% if is_org or current_user.employee_id %}
+      <p class="nav-label">الموظفون والإجازات</p>
+      {% if is_org %}
+      <a class="nav-link {{ 'active' if ep in ['employees.index','employees.detail','employees.create','employees.edit','employees.import_csv'] }}" href="{{ url_for('employees.index') }}">
+        {{ icon('users') }} <span>الموظفون</span>
+      </a>
+      {% endif %}
+      <a class="nav-link {{ 'active' if ep in ['leaves.index','leaves.new'] }}" href="{{ url_for('leaves.index') }}">
+        {{ icon('calendar') }} <span>الإجازات والأرصدة</span>
+      </a>
+      {% endif %}
+
+      {% if role in ['admin','hr','manager','auditor'] %}
+      <p class="nav-label">التحليلات</p>
+      <a class="nav-link {{ 'active' if ep.startswith('reports.') }}" href="{{ url_for('reports.index') }}">
+        {{ icon('chart') }} <span>التقارير</span>
+      </a>
+      {% endif %}
+
+      {% if role in ['admin','hr','auditor'] %}
+      <p class="nav-label">الإدارة</p>
+      {% if role == 'admin' %}
+      <a class="nav-link {{ 'active' if ep in ['admin.users','admin.user_new','admin.user_edit'] }}" href="{{ url_for('admin.users') }}">
+        {{ icon('user-cog') }} <span>المستخدمون والصلاحيات</span>
+      </a>
+      {% endif %}
+      <a class="nav-link {{ 'active' if ep == 'admin.org' }}" href="{{ url_for('admin.org') }}">
+        {{ icon('building') }} <span>الشركة والفروع</span>
+      </a>
+      <a class="nav-link {{ 'active' if ep.startswith('schedules.') }}" href="{{ url_for('schedules.index') }}">
+        {{ icon('clock') }} <span>الجداول والورديات</span>
+      </a>
+      <a class="nav-link {{ 'active' if ep == 'admin.holidays' }}" href="{{ url_for('admin.holidays') }}">
+        {{ icon('sun') }} <span>العطلات الرسمية</span>
+      </a>
+      <a class="nav-link {{ 'active' if ep == 'admin.devices' }}" href="{{ url_for('admin.devices') }}">
+        {{ icon('monitor') }} <span>أجهزة الحضور</span>
+      </a>
+      <a class="nav-link {{ 'active' if ep == 'admin.settings' }}" href="{{ url_for('admin.settings') }}">
+        {{ icon('settings') }} <span>الإعدادات</span>
+      </a>
+      <a class="nav-link {{ 'active' if ep == 'admin.audit_log' }}" href="{{ url_for('admin.audit_log') }}">
+        {{ icon('shield') }} <span>سجل التدقيق</span>
+      </a>
+      {% endif %}
+    </nav>
+
+    <div class="sidebar-foot">
+      <a class="kiosk-link" href="{{ url_for('attendance.kiosk', device='KIOSK-HQ-01') }}" target="_blank" rel="noopener">
+        <span class="kiosk-icon">{{ icon('monitor') }}</span>
+        <span><strong>شاشة جهاز الحضور</strong><small>لتسجيل الموظفين عبر الجهاز</small></span>
+        {{ icon('arrow-left') }}
+      </a>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <header class="topbar">
+      <div class="topbar-start">
+        <button class="icon-btn menu-btn" type="button" data-sidebar-toggle aria-label="القائمة">{{ icon('menu') }}</button>
+        <div class="page-heading">
+          <p class="crumb">{{ brand_name }} <span>/</span> {{ page_title or 'لوحة التحكم' }}</p>
+          <h1>{{ page_title or 'لوحة التحكم' }}</h1>
+        </div>
+      </div>
+      <div class="topbar-end">
+        <span class="today-chip">{{ icon('calendar') }} <span data-today-label>{{ today_date }}</span></span>
+        <a class="icon-btn notification-btn" href="{{ url_for('notifications.index') }}" aria-label="الإشعارات">
+          {{ icon('bell') }}
+          {% if unread_notifications %}<span class="notif-dot">{{ unread_notifications if unread_notifications < 10 else '9+' }}</span>{% endif %}
+        </a>
+        <div class="user-menu">
+         <button type="button" class="user-chip" data-user-menu>
+    {{ avatar(current_user.full_name) }}
+    <span class="user-meta">
+        <strong>{{ current_user.full_name }}</strong>
+        <small>{{ current_user.role|role_label }}</small>
+    </span>
+    {{ icon('chevron-down', 'chev') }}
+</button>
+
+<div class="user-dropdown" data-user-dropdown>
+    <div class="dropdown-head">
+        {{ avatar(current_user.full_name) }}
+        <div>
+            <strong>{{ current_user.full_name }}</strong>
+            <small>{{ current_user.username }}</small>
+        </div>
+    </div>
+
+  
+            <div class="dropdown-head">
+              {{ avatar(current_user.full_name) }}
+              <div><strong>{{ current_user.full_name }}</strong><small>{{ current_user.username }}</small></div>
+            </div>
+            <a href="{{ url_for('notifications.index') }}">{{ icon('bell') }} الإشعارات</a>
+            {% if current_user.employee_id %}
+            <a href="{{ url_for('attendance.me') }}">{{ icon('fingerprint') }} تسجيل حضوري</a>
+            {% endif %}
+            {% if role == 'admin' %}
+            <a href="{{ url_for('admin.settings') }}">{{ icon('settings') }} الإعدادات</a>
+            {% endif %}
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button type="submit" class="danger-link">{{ icon('logout') }} تسجيل الخروج</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-stack">
+          {% for category, message in messages %}
+          <div class="flash flash-{{ category if category in ['success','danger','warning','info'] else 'info' }}" data-flash>
+            <span class="flash-icon">
+              {% if category == 'success' %}{{ icon('check-circle') }}
+              {% elif category == 'danger' %}{{ icon('alert') }}
+              {% elif category == 'warning' %}{{ icon('info') }}
+              {% else %}{{ icon('info') }}{% endif %}
+            </span>
+            <p>{{ message }}</p>
+            <button type="button" class="flash-close" data-flash-close aria-label="إغلاق">{{ icon('x') }}</button>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

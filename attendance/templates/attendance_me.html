@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar, empty, progress %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>تسجيل الحضور والانصراف</h2>
+    <p>{{ employee.full_name }} · {{ employee.job_title or 'موظف' }} — {{ employee.branch_name or '—' }}</p>
+  </div>
+  <div class="page-actions">
+    {% if face_ready %}
+    <span class="badge badge-violet">{{ icon('fingerprint') }} التحقق بالوجه متاح</span>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('attendance.face_enroll') }}">{{ icon('camera') }} تحديث قالب وجهي</a>
+    {% elif engine.available and app_settings.get('face_enabled') == '1' %}
+    <a class="btn btn-soft btn-sm" href="{{ url_for('attendance.face_enroll') }}">{{ icon('camera') }} تسجيل قالب وجهي</a>
+    {% endif %}
+    <span class="badge badge-info">{{ icon('shield') }} وقت الخادم</span>
+  </div>
+</div>
+
+<div class="punch-grid">
+  <div class="punch-card">
+    <div class="punch-head">
+      <div>
+        <h2>تسجيل اليوم</h2>
+        <p>{{ summary.work_date|ar_date }} · {{ summary.work_date|day_name }}</p>
+      </div>
+      <span class="punch-status">{{ icon('clock') }} {{ summary.status|status_label }}</span>
+    </div>
+
+    <div class="punch-clock">
+      <div class="clock" data-live-clock>--:--:--</div>
+      <div class="date">الوقت الحالي حسب الخادم</div>
+    </div>
+
+    <div class="punch-times">
+      <div class="punch-time-block"><small>أول حضور</small><strong>{{ summary.first_in|time }}</strong></div>
+      <div class="punch-time-block"><small>آخر انصراف</small><strong>{{ summary.last_out|time }}</strong></div>
+      <div class="punch-time-block"><small>ساعات العمل</small><strong>{{ summary.worked_minutes|minutes }}</strong></div>
+    </div>
+
+    {% if summary.first_in and not summary.last_out %}
+      {% set action = url_for('attendance.check_out') %}
+      {% set label = 'تسجيل الانصراف' %}
+    {% else %}
+      {% set action = url_for('attendance.check_in') %}
+      {% set label = 'تسجيل الحضور' %}
+    {% endif %}
+
+    <div class="method-tabs">
+      <button type="button" class="method-tab active" data-method-tab="web">{{ icon('user') }} عبر الحساب</button>
+      {% if face_ready and app_settings.get('face_enabled') == '1' %}
+      <button type="button" class="method-tab" data-method-tab="face">{{ icon('camera') }} التحقق بالوجه</button>
+      {% endif %}
+    </div>
+
+    <form method="post" action="{{ action }}" class="punch-form" data-method="web" data-punch-form>
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="method" value="web">
+      <input type="hidden" name="client_time" value="">
+      <div class="punch-actions">
+        <button class="btn {{ 'btn-out' if action == url_for('attendance.check_out') else 'btn-in' }}" type="submit">
+          {{ icon('logout') if action == url_for('attendance.check_out') else icon('check-circle') }} {{ label }} مباشرة
+        </button>
+      </div>
+    </form>
+
+    {% if face_ready and app_settings.get('face_enabled') == '1' %}
+    <form method="post" action="{{ action }}" class="punch-form" data-method="face" data-punch-form hidden>
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="method" value="face">
+      <input type="hidden" name="frame_hash" value="" data-frame-hash>
+      <input type="hidden" name="face_frames" value="" data-face-frames>
+      <input type="hidden" name="client_time" value="">
+      <div class="face-box active">
+        <div class="camera-frame">
+          <video data-camera autoplay muted playsinline></video>
+          <div class="camera-placeholder" data-camera-placeholder>{{ icon('camera') }}<span>اضغط «تشغيل الكاميرا» للبدء. لا تُحفظ الصور.</span></div>
+          <div class="camera-overlay"></div>
+        </div>
+        <div class="camera-actions">
+          <button type="button" class="btn btn-soft btn-sm" data-camera-start>{{ icon('camera') }} تشغيل الكاميرا</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-camera-stop>{{ icon('x') }} إيقاف</button>
+        </div>
+        <div class="face-status" data-face-status></div>
+        <p class="face-hint">{{ icon('shield') }} يتطلب التحقق تحريك رأسك قليلاً أمام الكاميرا لفحص الحيوية. تُحلَّل الصور في الذاكرة ولا تُخزَّن.</p>
+      </div>
+      <div class="punch-actions">
+        <button class="btn btn-in" type="button" data-face-submit>{{ icon('shield') }} التحقق و{{ label }}</button>
+      </div>
+    </form>
+    {% endif %}
+
+    <div class="alt-method">
+      <button type="button" data-alt-punch>استخدام التسجيل المباشر عبر الحساب</button>
+    </div>
+
+    <div class="punch-note">{{ icon('info') }} يُعتمد وقت الخادم دائماً، ويُرفض أي تسجيل مكرر خلال {{ app_settings.get('duplicate_window_minutes', '3') }} دقائق.</div>
+  </div>
+
+  <div class="stack">
+    <div class="side-card">
+      <div class="card-head"><h3>{{ icon('chart') }} ملخص الشهر</h3></div>
+      <div class="card-body">
+        <div class="attendance-summary-list">
+          <div class="summary-line"><span>{{ icon('check-circle') }} أيام الحضور</span><strong>{{ stats.present_days }}</strong></div>
+          <div class="summary-line"><span>{{ icon('clock') }} أيام التأخير</span><strong>{{ stats.late_days }}</strong></div>
+          <div class="summary-line"><span>{{ icon('x-circle') }} أيام الغياب</span><strong>{{ stats.absent_days }}</strong></div>
+          <div class="summary-line"><span>{{ icon('timer') }} ساعات العمل</span><strong>{{ stats.worked_minutes|hours }}</strong></div>
+          <div class="summary-line"><span>{{ icon('sparkles') }} ساعات إضافية</span><strong>{{ stats.approved_overtime_hours }}</strong></div>
+        </div>
+        {% if summary.scheduled_minutes %}
+        <div class="mt-2">
+          <div class="row-between text-sm mb-2"><span class="text-muted">إنجاز دوام اليوم</span><strong>{{ ((summary.worked_minutes / summary.scheduled_minutes) * 100)|round|int }}%</strong></div>
+          {{ progress((summary.worked_minutes / summary.scheduled_minutes * 100)|round|int, 'green') }}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="side-card">
+      <div class="card-head"><h3>{{ icon('calendar') }} أرصدة الإجازات</h3></div>
+      <div class="card-body">
+        <div class="attendance-summary-list">
+          {% for b in balances %}
+          <div class="summary-line"><span>{{ icon('calendar') }} {{ b.name }}</span><strong>{{ b.remaining_days|round(1) }} يوم</strong></div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2 mt-3">
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('list') }} آخر عملياتي</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>العملية</th><th>الوقت</th><th>الطريقة</th><th>الحالة</th></tr></thead>
+        <tbody>
+        {% for ev in events %}
+          <tr>
+            <td>{% if ev.event_type == 'in' %}<span class="badge badge-success">حضور</span>{% else %}<span class="badge badge-info">انصراف</span>{% endif %}</td>
+            <td class="num">{{ ev.event_time|time }}<span class="sub">{{ ev.event_time|short_date }}</span></td>
+            <td>{{ ev.verification_method|method_label }}</td>
+            <td>{{ badge(ev.verification_status) }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="table-empty">لم تسجّل أي عملية بعد.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('clock') }} الأيام السابقة</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>اليوم</th><th>الحالة</th><th>العمل</th></tr></thead>
+        <tbody>
+        {% for s in recent_days %}
+          <tr>
+            <td><strong>{{ s.work_date|day_name }}</strong><span class="sub">{{ s.work_date|short_date }}</span></td>
+            <td>{{ badge(s.status) }}</td>
+            <td class="num">{{ s.worked_minutes|minutes }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

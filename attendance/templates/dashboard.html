@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar, empty, progress %}
+{% block content %}
+{% set counts = data.counts %}
+{% if personal %}
+  {% set emp = personal.employee %}
+  {% set s = personal.today %}
+  <section class="hero-banner">
+    <div class="hero-copy">
+      <p class="eyebrow">مرحباً بك، {{ emp.full_name.split()[0] }}</p>
+      <h2>يومك يسير على ما يرام</h2>
+      <p>{{ emp.job_title or 'موظف' }} · {{ emp.branch_name or '—' }} — سجّل حضورك وانصرافك بضغطة واحدة، وتابع ساعات دوامك ورصيد إجازاتك.</p>
+      <div class="hero-actions">
+        <a class="btn btn-white" href="{{ url_for('attendance.me') }}">{{ icon('fingerprint') }} تسجيل حضوري</a>
+        {% if s.first_in and not s.last_out %}
+        <form method="post" action="{{ url_for('attendance.check_out') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="btn btn-soft" type="submit">{{ icon('logout') }} تسجيل الانصراف</button>
+        </form>
+        {% endif %}
+        <a class="btn btn-soft" href="{{ url_for('leaves.new') }}">{{ icon('calendar') }} طلب إجازة</a>
+      </div>
+    </div>
+    <div class="hero-clock">
+      <div class="time" data-live-clock>{{ s.first_in|time if s.first_in else '--:--' }}</div>
+      <small>{{ 'وقت الحضور اليوم' if s.first_in else 'لم تسجّل الحضور بعد' }}</small>
+      <div class="pulse"><span class="pulse-dot"></span> {{ s.status|status_label }}</div>
+    </div>
+  </section>
+
+  <div class="stats-grid mt-3">
+    <div class="stat-card">
+      <div class="stat-top"><span class="stat-icon tone-green">{{ icon('check-circle') }}</span></div>
+      <div class="stat-value">{{ personal.stats.present_days }}</div>
+      <div class="stat-label">أيام الحضور هذا الشهر</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-top"><span class="stat-icon tone-amber">{{ icon('clock') }}</span></div>
+      <div class="stat-value">{{ personal.stats.late_days }}</div>
+      <div class="stat-label">أيام التأخير</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-top"><span class="stat-icon tone-blue">{{ icon('timer') }}</span></div>
+      <div class="stat-value">{{ personal.stats.worked_minutes|hours }}</div>
+      <div class="stat-label">ساعات العمل (ساعة)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-top"><span class="stat-icon tone-violet">{{ icon('sparkles') }}</span></div>
+      <div class="stat-value">{{ personal.stats.approved_overtime_hours }}</div>
+      <div class="stat-label">ساعات إضافية معتمدة</div>
+    </div>
+  </div>
+
+  <div class="grid-2-1 mt-3">
+    <div class="card">
+      <div class="card-head">
+        <div><h3>{{ icon('clock') }} سجلّي اليوم</h3><p>ملخص دوامك الحالي</p></div>
+        <span class="badge badge-{{ s.status|status_tone }}">{{ s.status|status_label }}</span>
+      </div>
+      <div class="card-body">
+        <div class="punch-times" style="margin-top:0">
+          <div class="punch-time-block"><small>أول حضور</small><strong>{{ s.first_in|time }}</strong></div>
+          <div class="punch-time-block"><small>آخر انصراف</small><strong>{{ s.last_out|time }}</strong></div>
+          <div class="punch-time-block"><small>ساعات العمل</small><strong>{{ s.worked_minutes|minutes }}</strong></div>
+          <div class="punch-time-block"><small>التأخير</small><strong>{{ s.late_minutes|minutes }}</strong></div>
+        </div>
+        {% if s.scheduled_minutes %}
+        <div class="mt-2">
+          <div class="row-between text-sm mb-2"><span class="text-muted">نسبة إنجاز الدوام المخطط</span><strong>{{ ((s.worked_minutes / s.scheduled_minutes) * 100)|round|int }}%</strong></div>
+          {{ progress((s.worked_minutes / s.scheduled_minutes * 100)|round|int, 'green') }}
+        </div>
+        {% endif %}
+        {% if s.note %}<div class="notice mt-3">{{ icon('info') }}<span>{{ s.note }}</span></div>{% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('calendar') }} أرصدة الإجازات</h3></div>
+      <div class="card-body">
+        <div class="attendance-summary-list">
+          {% for b in personal.balances %}
+          <div class="summary-line">
+            <span>{{ icon('calendar') }} {{ b.name }}</span>
+            <strong>{{ b.remaining_days|round(1) }} / {{ b.entitled_days|round(0)|int }} يوم</strong>
+          </div>
+          {% else %}
+          <p class="text-muted text-sm">لا توجد أنواع إجازات مفعّلة.</p>
+          {% endfor %}
+        </div>
+        <a class="btn btn-ghost btn-block mt-2" href="{{ url_for('leaves.index') }}">{{ icon('arrow-left') }} كل الإجازات</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2 mt-3">
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('clipboard') }} طلباتي الأخيرة</h3></div>
+      <div class="card-body">
+        <div class="timeline">
+          {% set any_req = false %}
+          {% for r in personal.requests.leaves %}
+          {% set any_req = true %}
+          <div class="timeline-item">
+            <span class="timeline-dot in">{{ icon('calendar') }}</span>
+            <div class="timeline-body"><strong>إجازة {{ r.start_date|short_date }} → {{ r.end_date|short_date }}</strong><small>{{ 'معتمدة' if r.status=='approved' else ('بانتظار الاعتماد' if r.status=='pending' else 'مرفوضة') }} · {{ r.days }} يوم</small></div>
+            {{ badge(r.status) }}
+          </div>
+          {% endfor %}
+          {% for r in personal.requests.corrections %}
+          {% set any_req = true %}
+          <div class="timeline-item">
+            <span class="timeline-dot out">{{ icon('edit') }}</span>
+            <div class="timeline-body"><strong>تصحيح {{ r.work_date|short_date }}</strong><small>{{ r.reason }}</small></div>
+            {{ badge(r.status) }}
+          </div>
+          {% endfor %}
+          {% for r in personal.requests.overtime %}
+          {% set any_req = true %}
+          <div class="timeline-item">
+            <span class="timeline-dot in">{{ icon('timer') }}</span>
+            <div class="timeline-body"><strong>عمل إضافي {{ r.work_date|short_date }}</strong><small>{{ r.hours }} ساعة</small></div>
+            {{ badge(r.status) }}
+          </div>
+          {% endfor %}
+          {% if not any_req %}
+          <p class="text-muted text-sm">لا توجد طلبات حديثة.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('sparkles') }} إجراءات سريعة</h3></div>
+      <div class="card-body">
+        <div class="quick-grid">
+          <a class="quick-link" href="{{ url_for('attendance.me') }}"><span class="qi">{{ icon('fingerprint') }}</span> تسجيل الحضور</a>
+          <a class="quick-link" href="{{ url_for('leaves.new') }}"><span class="qi">{{ icon('calendar') }}</span> طلب إجازة</a>
+          <a class="quick-link" href="{{ url_for('corrections.new') }}"><span class="qi">{{ icon('edit') }}</span> طلب تصحيح</a>
+          <a class="quick-link" href="{{ url_for('overtime.index') }}"><span class="qi">{{ icon('timer') }}</span> العمل الإضافي</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+{% else %}
+  <section class="hero-banner">
+    <div class="hero-copy">
+      <p class="eyebrow">{{ data.date|ar_date }} · {{ data.date|day_name }}</p>
+      <h2>نظرة سريعة على دوام اليوم</h2>
+      <p>متابعة فورية لحضور الفريق، نسب الالتزام، والطلبات المعلّقة — كل شيء موثّق وواضح.</p>
+      <div class="hero-actions">
+        {% if current_user.role in ['admin','hr'] %}
+        <a class="btn btn-white" href="{{ url_for('attendance.index') }}">{{ icon('clock') }} سجل الحضور</a>
+        <a class="btn btn-soft" href="{{ url_for('reports.index') }}">{{ icon('chart') }} التقارير</a>
+        {% elif current_user.role == 'manager' %}
+        <a class="btn btn-white" href="{{ url_for('leaves.index') }}">{{ icon('calendar') }} طلبات فريقي</a>
+        {% else %}
+        <a class="btn btn-white" href="{{ url_for('reports.index') }}">{{ icon('chart') }} التقارير</a>
+        {% endif %}
+      </div>
+    </div>
+    <div class="hero-clock">
+      <div class="time" data-live-clock>--:--</div>
+      <small>الوقت الحالي</small>
+      <div class="pulse"><span class="pulse-dot"></span> النظام يعمل</div>
+    </div>
+  </section>
+
+  <div class="stats-grid mt-3">
+    <div class="stat-card">
+      <div class="stat-top"><span class="stat-icon tone-green">{{ icon('check-circle') }}</span><span class="badge badge-success">اليوم</span></div>
+      <div class="stat-value">{{ data.present_like }}</div>
+      <div class="stat-label">حاضرون ومسجّلون</div>
+      <span class="stat-mini">{{ icon('users') }}</span>
+    </div>
+    <div class="stat-card">
+      <div class="stat-top"><span class="stat-icon tone-red">{{ icon('x-circle') }}</span></div>
+      <div class="stat-value">{{ data.absent }}</div>
+      <div class="stat-label">غائبون اليوم</div>
+      <span class="stat-mini">{{ icon('alert') }}</span>
+    </div>
+    <div class="stat-card">
+      <div class="stat-top"><span class="stat-icon tone-amber">{{ icon('clock') }}</span></div>
+      <div class="stat-value">{{ data.late_employees|length }}</div>
+      <div class="stat-label">حالات تأخير</div>
+      <span class="stat-mini">{{ icon('timer') }}</span>
+    </div>
+    <div class="stat-card">
+      <div class="stat-top"><span class="stat-icon tone-info">{{ icon('calendar') }}</span></div>
+      <div class="stat-value">{{ data.on_leave }}</div>
+      <div class="stat-label">في إجازة اليوم</div>
+      <span class="stat-mini">{{ icon('calendar') }}</span>
+    </div>
+  </div>
+
+  <div class="grid-2-1 mt-3">
+    <div class="card">
+      <div class="card-head">
+        <div><h3>{{ icon('chart') }} اتجاه الحضور الأسبوعي</h3><p>عدد الحاضرين خلال آخر 7 أيام</p></div>
+        <div class="legend"><span><i class="present"></i> حاضر</span><span><i class="absent"></i> غائب</span></div>
+      </div>
+      <div class="card-body">
+        <div class="chart-bars">
+          {% for t in data.trend %}
+          <div class="bar-col" title="{{ t.date|ar_date }} — حاضر {{ t.present }} / غائب {{ t.absent }}">
+            <span class="bar-value">{{ t.present }}</span>
+            <div class="bar present" style="height: {{ (t.present / data.max_trend * 100)|round|int }}%"></div>
+            <span class="bar-label">{{ t.date|day_name }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="card-foot">
+        <div class="row-between">
+          <span class="text-sm text-muted">نسبة الالتزام اليوم</span>
+          <span class="row" style="gap:8px"><strong>{{ data.compliance }}%</strong>{{ progress(data.compliance, 'green' if data.compliance >= 85 else ('amber' if data.compliance >= 60 else 'red')) }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('building') }} حضور الفروع</h3></div>
+      <div class="card-body">
+        <div class="branch-list">
+          {% for b in data.branch_stats %}
+          <div class="branch-row">
+            <div class="row-between"><strong>{{ b.name }}</strong><span class="branch-meta">{{ b.present }}/{{ b.total }}</span></div>
+            {{ progress((b.present / b.total * 100)|round|int if b.total else 0, 'green' if b.present >= b.absent else 'amber') }}
+            <div class="row-between branch-meta"><span>حاضر {{ b.present }}</span><span>تأخير {{ b.late }}</span><span>غياب {{ b.absent }}</span></div>
+          </div>
+          {% else %}
+          <p class="text-muted text-sm">لا توجد بيانات.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2-1 mt-3">
+    <div class="card">
+      <div class="card-head">
+        <div><h3>{{ icon('list') }} آخر عمليات الحضور</h3><p>أحدث تسجيلات الحضور والانصراف</p></div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('attendance.events') }}">عرض الكل</a>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>الموظف</th><th>العملية</th><th>الوقت</th><th>الطريقة</th><th>الحالة</th></tr></thead>
+          <tbody>
+          {% for ev in data.recent_events %}
+            <tr>
+              <td><div class="table-person">{{ avatar(ev.full_name) }}<div><strong>{{ ev.full_name }}</strong><small>{{ ev.branch_name or '—' }}</small></div></div></td>
+              <td>{% if ev.event_type == 'in' %}<span class="badge badge-success">حضور</span>{% else %}<span class="badge badge-info">انصراف</span>{% endif %}</td>
+              <td class="num">{{ ev.event_time|time }}<span class="sub">{{ ev.event_time|short_date }}</span></td>
+              <td>{{ ev.verification_method|method_label }}</td>
+              <td>{{ badge(ev.verification_status) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="table-empty">لا توجد عمليات مسجّلة اليوم.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="stack">
+      {% if current_user.role in ['admin','hr','manager'] %}
+      <div class="card">
+        <div class="card-head"><h3>{{ icon('clipboard') }} بانتظار الاعتماد</h3></div>
+        <div class="card-body">
+          <div class="attendance-summary-list">
+            <a class="summary-line" href="{{ url_for('leaves.index', status='pending') }}"><span>{{ icon('calendar') }} طلبات إجازة</span><strong>{{ data.pending.leaves }}</strong></a>
+            <a class="summary-line" href="{{ url_for('corrections.index', status='pending') }}"><span>{{ icon('edit') }} طلبات تصحيح</span><strong>{{ data.pending.corrections }}</strong></a>
+            <a class="summary-line" href="{{ url_for('overtime.index', status='pending') }}"><span>{{ icon('timer') }} طلبات إضافي</span><strong>{{ data.pending.overtime }}</strong></a>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="card">
+        <div class="card-head"><h3>{{ icon('alert') }} تنبيهات تحتاج متابعة</h3></div>
+        <div class="card-body">
+          <div class="alert-list">
+            {% for s in data.missing_out[:3] %}
+            <div class="alert-row warning">{{ icon('clock') }}<span><strong>{{ s.employee_name }}</strong> لم يسجّل الانصراف</span><a href="{{ url_for('attendance.events', q=s.employee_no) }}">عرض</a></div>
+            {% endfor %}
+            {% for s in data.late_employees[:3] %}
+            <div class="alert-row danger">{{ icon('timer') }}<span><strong>{{ s.employee_name }}</strong> متأخر {{ s.late_minutes|minutes }}</span><a href="{{ url_for('attendance.index', status='late') }}">عرض</a></div>
+            {% endfor %}
+            {% if not data.missing_out and not data.late_employees %}
+            <div class="alert-row info">{{ icon('check-circle') }}<span>لا توجد تنبيهات — كل شيء على ما يرام.</span></div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

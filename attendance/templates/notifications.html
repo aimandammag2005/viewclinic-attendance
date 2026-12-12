@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, empty %}
+{% block content %}
+<div class="page-head">
+  <div><h2>الإشعارات</h2><p>{{ rows|selectattr('read_at', 'none')|list|length }} غير مقروءة من أصل {{ rows|length }}.</p></div>
+  <div class="page-actions">
+    <form method="post" action="{{ url_for('notifications.read_all') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="btn btn-ghost" type="submit">{{ icon('check') }} تعليم الكل كمقروء</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="notification-list">
+    {% for n in rows %}
+    <div class="notification-row {{ 'unread' if not n.read_at }}">
+      <span class="notif-icon tone-{{ 'green' if n.kind == 'success' else ('amber' if n.kind == 'warning' else ('red' if n.kind == 'danger' else 'info')) }}">
+        {{ icon('check-circle' if n.kind == 'success' else ('alert' if n.kind in ['warning','danger'] else 'bell')) }}
+      </span>
+      <div class="notif-body">
+        <div class="row-between">
+          <strong>{{ n.title }}</strong>
+          <span class="text-xs text-muted">{{ n.created_at|datetime }}</span>
+        </div>
+        {% if n.body %}<p>{{ n.body }}</p>{% endif %}
+        <span class="badge badge-{{ 'info' if n.kind == 'info' else ('success' if n.kind == 'success' else 'warning') }}">{{ 'مقروء' if n.read_at else 'جديد' }}</span>
+      </div>
+      {% if not n.read_at %}
+      <form method="post" action="{{ url_for('notifications.mark_read', notification_id=n.id) }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ url_for('notifications.index') }}">
+        <button class="icon-btn" type="submit" title="تعليم كمقروء">{{ icon('check') }}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="card-body">{{ empty('لا توجد إشعارات', 'ستظهر هنا تنبيهات الطلبات والدوام.', 'bell') }}</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% from "_macros.html" import icon, badge %}
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16356e">
+  <title>تسجيل الدخول · مشوار</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="auth-body">
+  <div class="auth-shell">
+    <section class="auth-visual">
+      <div class="auth-orb orb-1"></div>
+      <div class="auth-orb orb-2"></div>
+      <div class="auth-orb orb-3"></div>
+      <div class="visual-top">
+        <a class="brand brand-light" href="{{ url_for('auth.login') }}">
+          <span class="brand-mark">
+            <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+              <path d="M10 31c4.5-12 9.5-12 14 0s9.5 12 14 0" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+              <circle cx="33" cy="14" r="3.2" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="brand-text"><strong>مشوار</strong><small>إدارة الحضور والانصراف</small></span>
+        </a>
+        <span class="visual-badge">{{ icon('shield') }} بياناتك محمية</span>
+      </div>
+
+      <div class="visual-copy">
+        <h2>حضورك إدارة<br><span>واحترافية بكل سهولة</span></h2>
+        <p>منصة متكاملة لمتابعة دوام الموظفين، الورديات، الإجازات والتقارير — بدقة ووضوح في كل خطوة.</p>
+        <ul class="feature-list">
+          <li><span>{{ icon('check') }}</span> تسجيل حضور وانصراف موثّق بوقت الخادم</li>
+          <li><span>{{ icon('check') }}</span> ورديات مرنة تدعم العمل الليلي والجداول المتغيرة</li>
+          <li><span>{{ icon('check') }}</span> تقارير فورية للالتزام والتأخير والعمل الإضافي</li>
+        </ul>
+      </div>
+
+      <div class="visual-cards">
+        <div class="float-card float-main">
+          <div class="float-head">
+            <span class="float-avatar">م</span>
+            <div><strong>محمد القحطاني</strong><small>تم تسجيل الحضور</small></div>
+            <span class="float-check">{{ icon('check') }}</span>
+          </div>
+          <div class="float-time"><span>08:15</span><small>اليوم · المقر الرئيسي</small></div>
+          <div class="float-bar"><span style="width: 82%"></span></div>
+        </div>
+        <div class="float-card float-small">
+          <span class="float-ring">92<small>%</small></span>
+          <div><strong>نسبة الالتزام</strong><small>هذا الأسبوع</small></div>
+        </div>
+      </div>
+
+      <div class="visual-foot">
+        <span>{{ icon('sparkles') }} نظام عربي بالكامل · متوافق مع الجوال</span>
+        <div class="avatars-stack"><span>م</span><span>س</span><span>خ</span><span>+</span></div>
+      </div>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-head">
+          <p class="eyebrow">مرحباً بك مجدداً</p>
+          <h2>سجّل الدخول للمتابعة</h2>
+          <p>أدخل بيانات حسابك للوصول إلى لوحة التحكم.</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+          <div class="flash-stack">
+            {% for category, message in messages %}
+            <div class="flash flash-{{ category if category in ['success','danger','warning','info'] else 'info' }}" data-flash>
+              <span class="flash-icon">{{ icon('alert') if category in ['danger','warning'] else icon('info') }}</span>
+              <p>{{ message }}</p>
+              <button type="button" class="flash-close" data-flash-close aria-label="إغلاق">{{ icon('x') }}</button>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        {% endwith %}
+
+        <form method="post" class="auth-form" autocomplete="on">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <label class="field">
+            <span class="field-label">اسم المستخدم</span>
+            <span class="input-wrap">
+              <span class="input-icon">{{ icon('user') }}</span>
+              <input type="text" name="username" id="username" placeholder="أدخل اسم المستخدم" required autofocus autocomplete="username">
+            </span>
+          </label>
+          <label class="field">
+            <span class="field-label">كلمة المرور</span>
+            <span class="input-wrap">
+              <span class="input-icon">{{ icon('lock') }}</span>
+              <input type="password" name="password" id="password" placeholder="أدخل كلمة المرور" required autocomplete="current-password">
+              <button type="button" class="input-action" data-toggle-password="#password" aria-label="إظهار كلمة المرور">{{ icon('eye') }}</button>
+            </span>
+          </label>
+          <div class="auth-row">
+            <label class="checkline"><input type="checkbox" name="remember" value="1" checked> <span>تذكرني على هذا الجهاز</span></label>
+            <a href="#" data-forgot-password>هل نسيت كلمة المرور؟</a>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg btn-block">{{ icon('login') }} تسجيل الدخول</button>
+        </form>
+
+        <div class="demo-box">
+          <div class="demo-title"><span>حسابات تجريبية</span><small>اضغط للتعبئة التلقائية</small></div>
+          <div class="demo-grid">
+            <button type="button" class="demo-chip" data-demo-user="admin" data-demo-pass="Admin@123"><strong>مدير النظام</strong><span>admin</span></button>
+            <button type="button" class="demo-chip" data-demo-user="hr" data-demo-pass="Hr@12345"><strong>الموارد البشرية</strong><span>hr</span></button>
+            <button type="button" class="demo-chip" data-demo-user="manager" data-demo-pass="Manager@123"><strong>مدير قسم</strong><span>manager</span></button>
+            <button type="button" class="demo-chip" data-demo-user="employee" data-demo-pass="Employee@123"><strong>موظف</strong><span>employee</span></button>
+            <button type="button" class="demo-chip" data-demo-user="auditor" data-demo-pass="Audit@123"><strong>مدقق</strong><span>auditor</span></button>
+          </div>
+          <p class="demo-note">{{ icon('info') }} البيانات تجريبية وقابلة للإعادة من إعدادات المشروع.</p>
+        </div>
+
+        <p class="auth-copy">© {{ today_date }} مشوار · جميع الحقوق محفوظة</p>
+      </div>
+    </section>
+  </div>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

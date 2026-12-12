@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>{{ 'تعديل بيانات الموظف' if employee else 'إضافة موظف جديد' }}</h2>
+    <p>{{ 'حدّث بيانات الموظف الأساسية والتنظيمية.' if employee else 'سجّل بيانات الموظف وربطه بالفرع والقسم والوردية.' }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('employees.detail', employee_id=employee.id) if employee else url_for('employees.index') }}">{{ icon('arrow-right') }} رجوع</a>
+  </div>
+</div>
+
+<form method="post" class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <div class="card-head"><h3>{{ icon('user') }} البيانات الأساسية</h3></div>
+  <div class="card-body">
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">اسم الموظف الكامل <span class="text-danger">*</span></span>
+        <input type="text" name="full_name" value="{{ employee.full_name if employee else '' }}" required placeholder="مثال: محمد القحطاني">
+      </label>
+      <label class="field">
+        <span class="field-label">رقم الموظف <span class="text-danger">*</span></span>
+        <input type="text" name="employee_no" value="{{ employee.employee_no if employee else '' }}" required placeholder="EMP-013">
+      </label>
+      <label class="field">
+        <span class="field-label">رقم الجوال</span>
+        <input type="text" name="phone" value="{{ employee.phone if employee else '' }}" placeholder="05xxxxxxxx">
+      </label>
+      <label class="field">
+        <span class="field-label">البريد الإلكتروني</span>
+        <input type="email" name="email" value="{{ employee.email if employee else '' }}" placeholder="name@company.com">
+      </label>
+      <label class="field">
+        <span class="field-label">المسمى الوظيفي</span>
+        <input type="text" name="job_title" value="{{ employee.job_title if employee else '' }}" placeholder="مثل: محاسب">
+      </label>
+      <label class="field">
+        <span class="field-label">تاريخ التعيين</span>
+        <input type="date" name="hire_date" value="{{ employee.hire_date if employee else '' }}">
+      </label>
+      <label class="field">
+        <span class="field-label">نوع التوظيف</span>
+        <select name="employment_type">
+          {% for key, label in types.items() %}
+          <option value="{{ key }}" {{ 'selected' if employee and employee.employment_type == key }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if not employee %}
+      <label class="field">
+        <span class="field-label">رمز PIN لجهاز الحضور</span>
+        <input type="text" name="pin" inputmode="numeric" placeholder="4 أرقام على الأقل (اختياري)">
+        <span class="field-hint">يُستخدم كمسار بديل لتسجيل الحضور عند تعذّر التحقق بالوجه.</span>
+      </label>
+      {% endif %}
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">الفرع <span class="text-danger">*</span></span>
+        <select name="branch_id" required>
+          <option value="">اختر الفرع</option>
+          {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if employee and employee.branch_id == b.id }}>{{ b.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">القسم</span>
+        <select name="department_id">
+          <option value="">بدون قسم</option>
+          {% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if employee and employee.department_id == d.id }}>{{ d.branch_name }} — {{ d.name }}</option>{% endfor %}
+        </select>
+      </label>
+      {% if not employee %}
+      <label class="field">
+        <span class="field-label">الوردية</span>
+        <select name="schedule_id">
+          <option value="">بدون وردية</option>
+          {% for s in schedules %}<option value="{{ s.id }}">{{ s.name }} ({{ s.start_time }} - {{ s.end_time }})</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">تاريخ بدء الوردية</span>
+        <input type="date" name="effective_from">
+      </label>
+      {% endif %}
+    </div>
+    {% if employee %}
+    <label class="field mt-3">
+      <span class="field-label">ملاحظة النقل (تُحفظ عند تغيير الفرع أو القسم)</span>
+      <input type="text" name="transfer_note" placeholder="سبب النقل أو ملاحظة إدارية...">
+    </label>
+    {% endif %}
+  </div>
+  <div class="card-foot">
+    <div class="form-actions" style="border:0;margin:0;padding:0">
+      <button class="btn btn-primary" type="submit">{{ icon('check') }} {{ 'حفظ التعديلات' if employee else 'إضافة الموظف' }}</button>
+      <a class="btn btn-ghost" href="{{ url_for('employees.index') }}">إلغاء</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

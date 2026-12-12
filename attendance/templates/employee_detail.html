@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar, empty, progress %}
+{% block content %}
+<div class="profile-hero">
+  <div class="profile-main">
+    {{ avatar(employee.full_name, 'xl') }}
+    <div>
+      <div class="row wrap" style="gap:8px">
+        <h2>{{ employee.full_name }}</h2>
+        {{ badge(employee.status) }}
+        {% if employee.face_consent %}<span class="badge badge-violet">{{ icon('fingerprint') }} بيومتري مفعّل</span>{% endif %}
+      </div>
+      <div class="meta">
+        <span>{{ icon('user-cog') }} {{ employee.job_title or '—' }}</span>
+        <span>{{ icon('building') }} {{ employee.branch_name or '—' }}</span>
+        <span>{{ icon('list') }} {{ employee.department_name or 'بدون قسم' }}</span>
+        <span>{{ icon('file') }} {{ employee.employee_no }}</span>
+      </div>
+    </div>
+  </div>
+  <div class="profile-actions">
+    {% if current_user.role in ['admin','hr'] %}
+    <a class="btn btn-ghost" href="{{ url_for('employees.edit', employee_id=employee.id) }}">{{ icon('edit') }} تعديل</a>
+    <form method="post" action="{{ url_for('employees.archive', employee_id=employee.id) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="btn {{ 'btn-success' if employee.status == 'archived' else 'btn-danger' }}" type="submit">
+        {{ icon('refresh') }} {{ 'استعادة' if employee.status == 'archived' else 'أرشفة' }}
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="stats-grid mt-3">
+  <div class="stat-card">
+    <div class="stat-top"><span class="stat-icon tone-green">{{ icon('check-circle') }}</span></div>
+    <div class="stat-value">{{ stat.present_days }}</div><div class="stat-label">أيام حضور (الشهر)</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-top"><span class="stat-icon tone-amber">{{ icon('clock') }}</span></div>
+    <div class="stat-value">{{ stat.late_days }}</div><div class="stat-label">أيام تأخير</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-top"><span class="stat-icon tone-blue">{{ icon('timer') }}</span></div>
+    <div class="stat-value">{{ stat.worked_minutes|hours }}</div><div class="stat-label">ساعات العمل</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-top"><span class="stat-icon tone-violet">{{ icon('sparkles') }}</span></div>
+    <div class="stat-value">{{ stat.approved_overtime_hours }}</div><div class="stat-label">ساعات إضافية معتمدة</div>
+  </div>
+</div>
+
+<div class="grid-2-1 mt-3">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('clock') }} سجل الأيام الأخيرة</h3><p>آخر 7 أيام</p></div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>اليوم</th><th>الحالة</th><th>الدخول</th><th>الخروج</th><th>العمل</th><th>التأخير</th></tr></thead>
+          <tbody>
+          {% for s in recent_summaries %}
+            <tr>
+              <td><strong>{{ s.work_date|day_name }}</strong><span class="sub">{{ s.work_date|short_date }}</span></td>
+              <td>{{ badge(s.status) }}</td>
+              <td class="num">{{ s.first_in|time }}</td>
+              <td class="num">{{ s.last_out|time }}</td>
+              <td class="num">{{ s.worked_minutes|minutes }}</td>
+              <td class="num">{{ s.late_minutes|minutes }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('list') }} آخر عمليات الحضور</h3></div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>العملية</th><th>الوقت</th><th>الطريقة</th><th>الحالة</th></tr></thead>
+          <tbody>
+          {% for ev in events %}
+            <tr>
+              <td>{% if ev.event_type == 'in' %}<span class="badge badge-success">حضور</span>{% else %}<span class="badge badge-info">انصراف</span>{% endif %}</td>
+              <td class="num">{{ ev.event_time|time }}<span class="sub">{{ ev.event_time|short_date }}</span></td>
+              <td>{{ ev.verification_method|method_label }}</td>
+              <td>{{ badge(ev.verification_status) }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="table-empty">لا توجد عمليات.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('user') }} معلومات الملف</h3></div>
+      <div class="card-body">
+        <div class="info-list" style="grid-template-columns:1fr">
+          <div class="info-item"><span>الجوال</span><strong class="ltr">{{ employee.phone or '—' }}</strong></div>
+          <div class="info-item"><span>البريد</span><strong>{{ employee.email or '—' }}</strong></div>
+          <div class="info-item"><span>تاريخ التعيين</span><strong>{{ employee.hire_date|ar_date }}</strong></div>
+          <div class="info-item"><span>نوع التوظيف</span><strong>{{ types.get(employee.employment_type, employee.employment_type) }}</strong></div>
+          <div class="info-item"><span>الوردية الحالية</span><strong>{{ schedule.name if schedule else 'غير معيّنة' }}</strong></div>
+          {% if schedule %}<div class="info-item"><span>وقت الوردية</span><strong class="ltr">{{ schedule.start_time }} — {{ schedule.end_time }}</strong></div>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('fingerprint') }} التحقق البيومتري</h3></div>
+      <div class="card-body">
+        {% if biometric %}
+          {% if biometric.embedding %}
+          <div class="notice success">{{ icon('check-circle') }}<span>الوجه مسجّل ومفعّل بمحرك تعرّف فعلي. لا تُخزَّن أي صورة خام، فقط بصمة رياضية مشفّرة.</span></div>
+          <div class="info-item mt-2"><span>تاريخ الموافقة</span><strong>{{ biometric.consent_at|datetime }}</strong></div>
+          <div class="info-item mt-2"><span>المحرك</span><strong class="ltr">{{ biometric.model or 'sface-2021dec' }}</strong></div>
+          {% else %}
+          <div class="notice warning">{{ icon('info') }}<span>يوجد قالب قديم بدون بصمة وجه صالحة. أعد تسجيل الوجه لتشغيل التحقق الفعلي.</span></div>
+          {% endif %}
+          {% if current_user.role in ['admin','hr'] %}
+          <a class="btn btn-soft btn-block mt-2" href="{{ url_for('employees.biometric', employee_id=employee.id) }}">{{ icon('camera') }} تسجيل / تحديث قالب الوجه</a>
+          <form method="post" action="{{ url_for('employees.biometric_revoke', employee_id=employee.id) }}" class="mt-2">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="btn btn-danger btn-block" type="submit">{{ icon('trash') }} إلغاء التفعيل وحذف القالب</button>
+          </form>
+          {% endif %}
+        {% else %}
+        <p class="text-muted text-sm">لم يتم تسجيل قالب وجه لهذا الموظف. سجّل وجهه لتفعيل التحضير بالتعرف على الوجه، أو استخدم PIN كمسار بديل.</p>
+        {% if current_user.role in ['admin','hr'] %}
+        <a class="btn btn-soft btn-block mt-2" href="{{ url_for('employees.biometric', employee_id=employee.id) }}">{{ icon('camera') }} تسجيل قالب الوجه</a>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    {% if current_user.role in ['admin','hr'] %}
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('key') }} رمز PIN</h3></div>
+      <form class="card-body" method="post" action="{{ url_for('employees.set_pin', employee_id=employee.id) }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label class="field">
+          <span class="field-label">تعيين / إعادة تعيين رمز PIN</span>
+          <input type="text" name="pin" inputmode="numeric" placeholder="4 أرقام على الأقل" required>
+        </label>
+        <button class="btn btn-ghost btn-block mt-2" type="submit">{{ icon('lock') }} حفظ الرمز</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if current_user.role in ['admin','hr'] %}
+<div class="card mt-3">
+  <div class="card-head"><h3>{{ icon('building') }} نقل الموظف</h3></div>
+  <form class="card-body" method="post" action="{{ url_for('employees.transfer', employee_id=employee.id) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="inline-form">
+      <label class="field"><span class="field-label">الفرع الجديد</span>
+        <select name="branch_id" required>
+          {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if employee.branch_id == b.id }}>{{ b.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field"><span class="field-label">القسم الجديد</span>
+        <select name="department_id">
+          <option value="">بدون قسم</option>
+          {% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if employee.department_id == d.id }}>{{ d.branch_name }} — {{ d.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field" style="flex:2"><span class="field-label">ملاحظة النقل</span>
+        <input type="text" name="note" placeholder="سبب النقل...">
+      </label>
+      <button class="btn btn-primary" type="submit">{{ icon('arrow-left') }} تنفيذ النقل</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="grid-2 mt-3">
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('calendar') }} سجل تعيينات الورديات</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>الوردية</th><th>من</th><th>إلى</th><th>بواسطة</th></tr></thead>
+        <tbody>
+        {% for a in assignments %}
+          <tr>
+            <td><strong>{{ a.schedule_name }}</strong></td>
+            <td class="num">{{ a.effective_from|short_date }}</td>
+            <td class="num">{{ a.effective_to|short_date if a.effective_to else 'حتى الآن' }}</td>
+            <td>{{ a.created_by_name or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="table-empty">لا توجد تعيينات.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('building') }} سجل النقل</h3></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>من</th><th>إلى</th><th>التاريخ</th></tr></thead>
+        <tbody>
+        {% for t in transfers %}
+          <tr>
+            <td>{{ t.from_branch or '—' }}{% if t.from_department %}<span class="sub">{{ t.from_department }}</span>{% endif %}</td>
+            <td>{{ t.to_branch or '—' }}{% if t.to_department %}<span class="sub">{{ t.to_department }}</span>{% endif %}</td>
+            <td class="num">{{ t.transferred_at|short_date }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="3" class="table-empty">لا يوجد سجل نقل.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

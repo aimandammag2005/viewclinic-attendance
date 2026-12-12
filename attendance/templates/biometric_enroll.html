@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>تسجيل قالب الوجه</h2>
+    <p>{{ employee.full_name }} · {{ employee.employee_no }} — {{ employee.job_title or 'موظف' }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ back_url }}">{{ icon('arrow-right') }} رجوع</a>
+    {% if engine.available %}
+    <span class="badge badge-success">{{ icon('shield') }} محرك التعرف جاهز</span>
+    {% else %}
+    <span class="badge badge-danger">{{ icon('x-circle') }} المحرك غير متاح</span>
+    {% endif %}
+  </div>
+</div>
+
+{% if not engine.available %}
+<div class="notice danger">
+  {{ icon('x-circle') }}
+  <span>{{ engine.reason }} يمكن متابعة الحضور عبر رمز PIN أو تسجيل الدخول كمسار بديل.</span>
+</div>
+{% endif %}
+
+<div class="grid-2 enroll-grid">
+  <div class="card">
+    <div class="card-head">
+      <h3>{{ icon('camera') }} التقاط الوجه</h3>
+      {% if biometric and biometric.embedding %}<span class="badge badge-violet">قالب حالي مفعّل</span>{% endif %}
+    </div>
+    <form method="post" action="{{ action_url }}" class="card-body" data-face-enroll-form>
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="face_frames" value="" data-face-frames>
+      <input type="hidden" name="frame_hash" value="" data-frame-hash>
+
+      <label class="checkline is-block mb-2">
+        <input type="checkbox" name="consent" value="1" required>
+        <span>
+          {% if self_service %}
+          أوافق صراحةً على استخدام بصمة وجهي للتحقق من الحضور، وأعلم أنه يمكنني إلغاء التفعيل وحذف القالب في أي وقت.
+          {% else %}
+          أقرّ بموافقة الموظف الصريحة على استخدام بصمة وجهه للتحقق من الحضور، مع إمكانية إلغاء التفعيل وحذف القالب في أي وقت.
+          {% endif %}
+        </span>
+      </label>
+
+      <div class="face-box active">
+        <div class="camera-frame">
+          <video data-camera autoplay muted playsinline></video>
+          <div class="camera-placeholder" data-camera-placeholder>{{ icon('camera') }}<span>اضغط «تشغيل الكاميرا» ثم «التقاط قالب الوجه». لا تُحفظ الصور.</span></div>
+          <div class="camera-overlay"></div>
+        </div>
+        <div class="camera-actions">
+          <button type="button" class="btn btn-soft btn-sm" data-camera-start>{{ icon('camera') }} تشغيل الكاميرا</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-camera-stop>{{ icon('x') }} إيقاف</button>
+        </div>
+        <div class="face-status" data-face-status></div>
+      </div>
+
+      <p class="face-hint">{{ icon('info') }} انظر مباشرة للكاميرا في إضاءة جيدة، ثم حرّك رأسك قليلاً يميناً ويساراً أثناء الالتقاط. سيتم أخذ ٣ إطارات لبناء بصمة دقيقة.</p>
+
+      <div class="punch-actions mt-2">
+        <button class="btn btn-primary" type="button" data-face-enroll {% if not engine.available %}disabled{% endif %}>
+          {{ icon('fingerprint') }} التقاط قالب الوجه (٣ إطارات)
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="stack">
+    <div class="side-card">
+      <div class="card-head"><h3>{{ icon('shield') }} الخصوصية والموافقة</h3></div>
+      <div class="card-body">
+        <div class="notice success">{{ icon('check-circle') }}<span>لا تُخزَّن أي صورة خام إطلاقاً. تُحوَّل الإطارات فوراً إلى بصمة رياضية (128 قيمة) وتُحفظ مشفّرة، ويُحتفظ بسجل تدقيق فقط.</span></div>
+        <div class="notice mt-2">{{ icon('info') }}<span>التعرف على الوجه اختياري. يمكن دائماً استخدام رمز PIN أو تسجيل الحضور عبر الحساب كمسار بديل.</span></div>
+        {% if biometric %}
+        <div class="info-item mt-2"><span>آخر تسجيل</span><strong>{{ biometric.consent_at|datetime }}</strong></div>
+        <div class="info-item mt-2"><span>المحرك</span><strong class="ltr">{{ biometric.model or 'sface-2021dec' }}</strong></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="side-card">
+      <div class="card-head"><h3>{{ icon('list') }} نصائح لالتقاط ناجح</h3></div>
+      <div class="card-body">
+        <div class="summary-line"><span>{{ icon('user') }} شخص واحد فقط في الإطار</span></div>
+        <div class="summary-line"><span>{{ icon('sparkles') }} إضاءة أمامية واضحة</span></div>
+        <div class="summary-line"><span>{{ icon('camera') }} الوجه داخل الإطار بدون غطاء</span></div>
+        <div class="summary-line"><span>{{ icon('refresh') }} حرّك رأسك قليلاً بين الإطارات</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

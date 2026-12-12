@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16356e">
+  <title>{{ page_title }} · {{ brand_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="kiosk-body">
+{% from "_macros.html" import icon, avatar %}
+<div class="kiosk-shell">
+  <header class="kiosk-header">
+    <div class="kiosk-brand">
+      <span class="brand-mark">
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <path d="M10 31c4.5-12 9.5-12 14 0s9.5 12 14 0" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+          <circle cx="33" cy="14" r="3.2" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="brand-text"><strong>{{ brand_name }}</strong><small>جهاز تسجيل الحضور</small></span>
+    </div>
+    <div class="kiosk-clock">
+      <span class="time" data-live-clock>--:--:--</span>
+      <span class="date">{{ today_date }}</span>
+    </div>
+    <div class="kiosk-device">
+      {% if device %}
+      <span class="badge badge-success"><span class="badge-dot"></span> متصل</span>
+      <strong>{{ device.name }}</strong>
+      <small>{{ device.branch_name or device.company_name }}</small>
+      {% else %}
+      <span class="badge badge-danger">جهاز غير مسجل</span>
+      {% endif %}
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="kiosk-flash-stack">
+      {% for category, message in messages %}
+      <div class="flash flash-{{ category if category in ['success','danger','warning','info'] else 'info' }}">
+        <span class="flash-icon">{% if category == 'success' %}{{ icon('check-circle') }}{% elif category == 'danger' %}{{ icon('alert') }}{% else %}{{ icon('info') }}{% endif %}</span>
+        <p>{{ message }}</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="kiosk-main">
+    {% if not device %}
+    <div class="kiosk-card kiosk-error">
+      <span class="empty-icon">{{ icon('monitor') }}</span>
+      <h2>جهاز الحضور غير مفعّل</h2>
+      <p>تأكد من رمز الجهاز في الرابط، أو راجع مدير النظام لتفعيل الجهاز.</p>
+      <a class="btn btn-primary" href="{{ url_for('auth.login') }}">{{ icon('login') }} الدخول للنظام</a>
+    </div>
+    {% else %}
+    <div class="kiosk-card">
+      <div class="kiosk-card-head">
+        <div>
+          <h2>تسجيل الحضور والانصراف</h2>
+          <p>أدخل رقم الموظف ورمز PIN، أو استخدم التحقق بالوجه.</p>
+        </div>
+        <span class="punch-status">{{ icon('clock') }} {{ 'وقت الخادم' }}</span>
+      </div>
+
+      <form method="post" class="kiosk-form" data-kiosk-form>
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="device_code" value="{{ device.code }}">
+        <div class="segmented" role="group" aria-label="نوع العملية">
+          <label class="segmented-item">
+            <input type="radio" name="event_type" value="in" checked>
+            <span>{{ icon('login') }} حضور</span>
+          </label>
+          <label class="segmented-item">
+            <input type="radio" name="event_type" value="out">
+            <span>{{ icon('logout') }} انصراف</span>
+          </label>
+        </div>
+
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <label class="field">
+            <span class="field-label">رقم الموظف</span>
+            <input type="text" name="employee_no" inputmode="text" autocomplete="off" placeholder="EMP-001" required autofocus>
+          </label>
+          <label class="field">
+            <span class="field-label">رمز PIN</span>
+            <div class="password-field">
+              <input type="password" name="pin" inputmode="numeric" autocomplete="off" placeholder="••••" required>
+              <button type="button" class="password-toggle" data-password-toggle aria-label="إظهار">{{ icon('eye') }}</button>
+            </div>
+          </label>
+        </div>
+
+        <div class="method-tabs mt-2">
+          <button type="button" class="method-tab active" data-method-tab="pin">{{ icon('key') }} رمز PIN</button>
+          <button type="button" class="method-tab" data-method-tab="face">{{ icon('camera') }} التحقق بالوجه</button>
+        </div>
+
+        <div class="face-box mt-2" data-method-panel="face" hidden>
+          <div class="camera-frame">
+            <video data-camera autoplay muted playsinline></video>
+            <div class="camera-placeholder" data-camera-placeholder>{{ icon('camera') }}<span>اضغط «تشغيل الكاميرا». لا تُحفظ الصور.</span></div>
+            <div class="camera-overlay"></div>
+          </div>
+          <div class="camera-actions">
+            <button type="button" class="btn btn-soft btn-sm" data-camera-start>{{ icon('camera') }} تشغيل الكاميرا</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-camera-stop>{{ icon('x') }} إيقاف</button>
+          </div>
+          <div class="face-status" data-face-status></div>
+          <input type="hidden" name="frame_hash" value="" data-frame-hash>
+          <input type="hidden" name="face_frames" value="" data-face-frames>
+          <p class="face-hint">{{ icon('shield') }} حرّك رأسك قليلاً أثناء التحقق لفحص الحيوية. الصور تُحلَّل في الذاكرة ولا تُخزَّن.</p>
+        </div>
+
+        <input type="hidden" name="method" value="pin" data-kiosk-method>
+        <input type="hidden" name="client_time" value="">
+        <button class="btn btn-in btn-block kiosk-submit" type="submit">{{ icon('fingerprint') }} تسجيل الآن</button>
+      </form>
+
+      <p class="kiosk-note">{{ icon('shield') }} يُعتمد وقت الخادم دائماً، ويُرفض التسجيل المكرر خلال {{ app_settings.get('duplicate_window_minutes', '3') }} دقائق. للخصوصية: لا تُحفظ أي صورة.</p>
+    </div>
+
+    <aside class="kiosk-side">
+      <div class="kiosk-card">
+        <div class="kiosk-card-head"><h3>{{ icon('list') }} آخر العمليات على الجهاز</h3></div>
+        <div class="kiosk-recent">
+          {% for ev in recent %}
+          <div class="kiosk-recent-row">
+            {{ avatar(ev.full_name, 'sm') }}
+            <div><strong>{{ ev.full_name }}</strong><small>{{ ev.employee_no }} · {{ ev.event_time|time }}</small></div>
+            <span class="badge badge-{{ 'success' if ev.event_type == 'in' else 'info' }}">{{ 'حضور' if ev.event_type == 'in' else 'انصراف' }}</span>
+          </div>
+          {% else %}
+          <p class="text-sm text-muted">لا توجد عمليات مسجلة بعد على هذا الجهاز.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="kiosk-card kiosk-help">
+        <div class="kiosk-card-head"><h3>{{ icon('info') }} تحتاج مساعدة؟</h3></div>
+        <div class="notice">{{ icon('lock') }}<span>نسيت رمز PIN؟ تواصل مع الموارد البشرية لإعادة تعيينه.</span></div>
+        <div class="notice mt-2">{{ icon('user') }}<span>استخدم رقم موظفك كما هو في بطاقة العمل.</span></div>
+      </div>
+    </aside>
+    {% endif %}
+  </main>
+
+  <footer class="kiosk-footer">
+    <span>{{ brand_name }} · {{ brand_tagline }}</span>
+    <span>وقت الخادم هو المرجع الرسمي</span>
+  </footer>
+</div>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

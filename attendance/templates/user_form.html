@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h2>{{ 'تعديل مستخدم' if user else 'إضافة مستخدم' }}</h2>
+    <p>{{ 'حدّث بيانات الحساب والدور والربط التنظيمي.' if user else 'أنشئ حساب دخول وحدد دوره ونطاقه التنظيمي.' }}</p>
+  </div>
+  <div class="page-actions"><a class="btn btn-ghost" href="{{ url_for('admin.users') }}">{{ icon('arrow-right') }} رجوع</a></div>
+</div>
+
+<form method="post" class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <div class="card-head"><h3>{{ icon('user-cog') }} بيانات الحساب</h3></div>
+  <div class="card-body">
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">الاسم الكامل <span class="text-danger">*</span></span>
+        <input type="text" name="full_name" value="{{ user.full_name if user else '' }}" required placeholder="مثال: سارة العتيبي">
+      </label>
+      <label class="field">
+        <span class="field-label">اسم الدخول <span class="text-danger">*</span></span>
+        <input type="text" name="username" value="{{ user.username if user else '' }}" {{ 'readonly' if user }} required placeholder="username" autocomplete="off">
+        {% if user %}<span class="field-hint">لا يمكن تغيير اسم الدخول من هنا.</span>{% endif %}
+      </label>
+      <label class="field">
+        <span class="field-label">{{ 'كلمة مرور جديدة (اختياري)' if user else 'كلمة المرور *' }}</span>
+        <div class="password-field">
+          <input type="password" name="password" {{ '' if user else 'required' }} minlength="8" placeholder="8 أحرف على الأقل" autocomplete="new-password">
+          <button type="button" class="password-toggle" data-password-toggle aria-label="إظهار كلمة المرور">{{ icon('eye') }}</button>
+        </div>
+        {% if user %}<span class="field-hint">اتركها فارغة للإبقاء على الكلمة الحالية.</span>{% endif %}
+      </label>
+      <label class="field">
+        <span class="field-label">الدور <span class="text-danger">*</span></span>
+        <select name="role" required>
+          {% for key, label in roles.items() %}
+          <option value="{{ key }}" {{ 'selected' if user and user.role == key }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">الفرع</span>
+        <select name="branch_id">
+          <option value="">كل الفروع / غير محدد</option>
+          {% for b in branches %}<option value="{{ b.id }}" {{ 'selected' if user and user.branch_id == b.id }}>{{ b.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">القسم</span>
+        <select name="department_id">
+          <option value="">كل الأقسام / غير محدد</option>
+          {% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if user and user.department_id == d.id }}>{{ d.branch_name }} — {{ d.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field span-2">
+        <span class="field-label">ربط بملف موظف</span>
+        <select name="employee_id">
+          <option value="">بدون ربط</option>
+          {% for e in employees %}<option value="{{ e.id }}" {{ 'selected' if user and user.employee_id == e.id }}>{{ e.full_name }} ({{ e.employee_no }})</option>{% endfor %}
+        </select>
+        <span class="field-hint">يربط حساب الموظف بملفه ليتمكن من تسجيل حضوره الشخصي.</span>
+      </label>
+      {% if user %}
+      <label class="checkline span-2"><input type="checkbox" name="active" value="1" {{ 'checked' if user.active }}> <span>الحساب نشط ويمكنه تسجيل الدخول</span></label>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card-foot">
+    <div class="form-actions" style="border:0;margin:0;padding:0">
+      <button class="btn btn-primary" type="submit">{{ icon('check') }} {{ 'حفظ التعديلات' if user else 'إنشاء الحساب' }}</button>
+      <a class="btn btn-ghost" href="{{ url_for('admin.users') }}">إلغاء</a>
+    </div>
+  </div>
+</form>
+
+<div class="notice mt-3">{{ icon('shield') }}<span>الأدوار تتحكم في الصلاحيات على مستوى الخادم. المدقق يملك وصولاً للقراءة فقط، ومدير الفرع محصور في فريقه.</span></div>
+{% endblock %}

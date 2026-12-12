@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, empty %}
+{% set days = [(1,'الاثنين'),(2,'الثلاثاء'),(3,'الأربعاء'),(4,'الخميس'),(5,'الجمعة'),(6,'السبت'),(7,'الأحد')] %}
+{% block content %}
+<div class="page-head">
+  <div><h2>الشركة والفروع</h2><p>هيكل الشركة التنظيمي والفروع والأقسام المرتبطة بها.</p></div>
+  <div class="page-actions">
+    {% if current_user.role in ['admin','auditor'] %}
+    <a class="btn btn-ghost" href="{{ url_for('admin.audit_log') }}">{{ icon('shield') }} سجل التدقيق</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2-1">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head">
+        <div><h3>{{ icon('building') }} {{ company.name }}</h3><p>{{ branches|length }} فرع · {{ departments|length }} قسم · {{ branches|sum(attribute='employee_count') }} موظف نشط</p></div>
+      </div>
+      {% if current_user.role == 'admin' %}
+      <form class="card-body" method="post" action="{{ url_for('admin.update_company') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="inline-form">
+          <label class="field" style="flex:2"><span class="field-label">اسم الشركة</span><input type="text" name="name" value="{{ company.name }}" required></label>
+          <label class="field"><span class="field-label">المنطقة الزمنية</span>
+            <select name="timezone">
+              <option value="Asia/Riyadh" {{ 'selected' if company.timezone == 'Asia/Riyadh' }}>الرياض (GMT+3)</option>
+              <option value="Asia/Dubai" {{ 'selected' if company.timezone == 'Asia/Dubai' }}>دبي (GMT+4)</option>
+              <option value="Africa/Cairo" {{ 'selected' if company.timezone == 'Africa/Cairo' }}>القاهرة (GMT+2)</option>
+            </select>
+          </label>
+          <button class="btn btn-primary" type="submit">{{ icon('check') }} حفظ</button>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('map-pin') }} الفروع</h3><span class="text-sm text-muted">{{ branches|length }} فرع</span></div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>الفرع</th><th>العنوان</th><th>أيام العمل</th><th>الموظفون</th><th></th></tr></thead>
+          <tbody>
+          {% for b in branches %}
+            <tr>
+              <td><strong>{{ b.name }}</strong><span class="sub">{{ b.timezone or 'Asia/Riyadh' }}</span></td>
+              <td class="text-sm">{{ b.address or '—' }}</td>
+              <td class="text-xs">{{ b.workdays|workdays_labels }}</td>
+              <td><span class="badge badge-info">{{ b.employee_count }}</span></td>
+              <td>
+                {% if current_user.role == 'admin' %}
+                <details class="table-details">
+                  <summary class="icon-btn">{{ icon('edit') }}</summary>
+                  <form method="post" action="{{ url_for('admin.update_branch', branch_id=b.id) }}" class="popover-form">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                    <label class="field"><span class="field-label">الاسم</span><input type="text" name="name" value="{{ b.name }}"></label>
+                    <label class="field"><span class="field-label">العنوان</span><input type="text" name="address" value="{{ b.address or '' }}"></label>
+                    <div class="checkbox-grid">
+                      {% for num, label in days %}
+                      <label><input type="checkbox" name="workdays" value="{{ num }}" {{ 'checked' if num|string in (b.workdays or '').split(',') }}> {{ label }}</label>
+                      {% endfor %}
+                    </div>
+                    <button class="btn btn-primary btn-sm btn-block" type="submit">حفظ</button>
+                  </form>
+                </details>
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="table-empty">{{ empty('لا توجد فروع', 'أضف أول فرع للشركة.', 'building') }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if current_user.role == 'admin' %}
+      <form class="card-body" method="post" action="{{ url_for('admin.add_branch') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="inline-form">
+          <label class="field"><span class="field-label">اسم الفرع</span><input type="text" name="name" required placeholder="مثال: فرع الدمام"></label>
+          <label class="field" style="flex:2"><span class="field-label">العنوان</span><input type="text" name="address" placeholder="العنوان أو الحي"></label>
+          <button class="btn btn-primary" type="submit">{{ icon('plus') }} إضافة فرع</button>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('list') }} الأقسام</h3><span class="text-sm text-muted">{{ departments|length }} قسم</span></div>
+      <div class="card-body">
+        <div class="branch-list">
+          {% for d in departments %}
+          <div class="branch-row">
+            <div class="row-between"><strong>{{ d.name }}</strong><span class="branch-meta">{{ d.branch_name }}</span></div>
+            <div class="row-between branch-meta"><span>{{ icon('users') }} {{ d.employee_count }} موظف</span></div>
+          </div>
+          {% else %}
+          <p class="text-muted text-sm">لا توجد أقسام.</p>
+          {% endfor %}
+        </div>
+      </div>
+      {% if current_user.role == 'admin' %}
+      <form class="card-body" method="post" action="{{ url_for('admin.add_department') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:9px">
+          <label class="field span-2"><span class="field-label">اسم القسم</span><input type="text" name="name" required></label>
+          <label class="field span-2"><span class="field-label">الفرع</span>
+            <select name="branch_id" required>{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+          </label>
+        </div>
+        <button class="btn btn-primary btn-block mt-2" type="submit">{{ icon('plus') }} إضافة قسم</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('database') }} النسخ الاحتياطي</h3></div>
+      <div class="card-body">
+        <p class="text-sm text-muted">نزّل نسخة كاملة من قاعدة البيانات SQLite. تُسجَّل عملية التنزيل في سجل التدقيق.</p>
+        {% if current_user.role == 'admin' %}
+        <a class="btn btn-soft btn-block mt-2" href="{{ url_for('admin.backup') }}">{{ icon('download') }} تنزيل النسخة الاحتياطية</a>
+        {% else %}
+        <div class="notice mt-2">{{ icon('lock') }}<span>متاح لمدير النظام فقط.</span></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

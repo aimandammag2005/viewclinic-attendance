@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, empty %}
+{% block content %}
+<div class="page-head">
+  <div><h2>استيراد الموظفين</h2><p>ارفع ملف CSV لاستيراد الموظفين دفعة واحدة.</p></div>
+  <div class="page-actions"><a class="btn btn-ghost" href="{{ url_for('employees.index') }}">{{ icon('arrow-right') }} رجوع</a></div>
+</div>
+
+<div class="grid-2-1">
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('upload') }} رفع الملف</h3></div>
+    <form class="card-body" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label class="field">
+        <span class="field-label">ملف CSV</span>
+        <input type="file" name="file" accept=".csv,text/csv" required>
+        <span class="field-hint">الترميز المفضل UTF-8. الحد الأقصى 8 ميجابايت.</span>
+      </label>
+      <button class="btn btn-primary mt-3" type="submit">{{ icon('upload') }} بدء الاستيراد</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('info') }} الأعمدة المطلوبة</h3></div>
+    <div class="card-body">
+      <div class="tag-list mb-2">
+        <span class="tag">employee_no *</span><span class="tag">full_name *</span><span class="tag">branch</span>
+        <span class="tag">department</span><span class="tag">job_title</span><span class="tag">phone</span>
+        <span class="tag">email</span><span class="tag">hire_date</span><span class="tag">employment_type</span>
+        <span class="tag">schedule</span>
+      </div>
+      <p class="text-sm text-muted">يجب أن تتطابق أسماء الفروع والأقسام والورديات مع المسجّل في النظام. في حال عدم تحديد وردية يتم تعيين أول وردية مفعّلة.</p>
+      <div class="code-box mt-2">employee_no,full_name,branch,department,job_title,phone,email,hire_date,employment_type,schedule<br>EMP-100,عبدالعزيز الحربي,الرياض - المقر الرئيسي,المبيعات,ممثل مبيعات,0500000000,emp@company.com,2024-01-01,full,الوردية الصباحية</div>
+    </div>
+  </div>
+</div>
+
+{% if summary %}
+<div class="card mt-3">
+  <div class="card-head"><h3>{{ icon('list') }} نتيجة الاستيراد</h3><span class="badge badge-success">تم استيراد {{ summary.imported }}</span></div>
+  <div class="card-body">
+    {% if summary.errors %}
+    <div class="notice danger mb-2">{{ icon('alert') }}<span>تم تجاوز {{ summary.errors|length }} سطراً بسبب أخطاء:</span></div>
+    <div class="stack">
+      {% for err in summary.errors %}<div class="alert-row danger">{{ icon('alert') }}<span>{{ err }}</span></div>{% endfor %}
+    </div>
+    {% else %}
+    <div class="notice success">{{ icon('check-circle') }}<span>تم استيراد جميع الصفوف بنجاح دون أخطاء.</span></div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

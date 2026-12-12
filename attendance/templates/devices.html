@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, empty %}
+{% block content %}
+<div class="page-head">
+  <div><h2>أجهزة الحضور</h2><p>أجهزة الكشك (Kiosk) المسجلة في الفروع لاستخدام رمز PIN أو التحقق بالوجه.</p></div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('attendance.kiosk', device=rows[0].code if rows else 'KIOSK-HQ-01') }}" target="_blank" rel="noopener">{{ icon('monitor') }} فتح شاشة الجهاز</a>
+  </div>
+</div>
+
+<div class="grid-2-1">
+  <div class="card">
+    <div class="card-head"><h3>{{ icon('monitor') }} الأجهزة المسجلة</h3><span class="text-sm text-muted">{{ rows|length }} جهاز</span></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>الجهاز</th><th>الرمز</th><th>الفرع</th><th>النوع</th><th>آخر ظهور</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>
+        {% for d in rows %}
+          <tr>
+            <td><div class="table-person"><span class="stat-icon tone-blue">{{ icon('monitor') }}</span><div><strong>{{ d.name }}</strong><small class="ltr">{{ d.code }}</small></div></div></td>
+            <td class="ltr text-xs">{{ d.code }}</td>
+            <td>{{ d.branch_name or '—' }}</td>
+            <td><span class="pill">{{ 'كشك' if d.kind == 'kiosk' else d.kind }}</span></td>
+            <td class="num text-xs">{{ d.last_seen_at|datetime if d.last_seen_at else '—' }}</td>
+            <td>{{ badge('active' if d.active else 'archived', 'مفعّل' if d.active else 'معطّل') }}</td>
+            <td class="table-actions">
+              <a class="icon-btn" href="{{ url_for('attendance.kiosk', device=d.code) }}" target="_blank" rel="noopener" title="فتح">{{ icon('eye') }}</a>
+              {% if current_user.role in ['admin','hr'] %}
+              <form method="post" action="{{ url_for('admin.toggle_device', device_id=d.id) }}">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <button class="icon-btn" type="submit" title="{{ 'تعطيل' if d.active else 'تفعيل' }}">{{ icon('refresh') }}</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="table-empty">{{ empty('لا توجد أجهزة', 'سجّل أول جهاز كشك.', 'monitor') }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="stack">
+    {% if current_user.role in ['admin','hr'] %}
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('plus') }} تسجيل جهاز</h3></div>
+      <form class="card-body" method="post" action="{{ url_for('admin.add_device') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label class="field"><span class="field-label">اسم الجهاز</span><input type="text" name="name" required placeholder="مثال: كشك الاستقبال"></label>
+        <label class="field mt-2"><span class="field-label">رمز الجهاز</span><input type="text" name="code" required placeholder="KIOSK-JED-02" class="ltr"><span class="field-hint">رمز فريد يُستخدم في رابط الجهاز.</span></label>
+        <label class="field mt-2"><span class="field-label">الفرع</span>
+          <select name="branch_id"><option value="">غير محدد</option>{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select>
+        </label>
+        <label class="field mt-2"><span class="field-label">النوع</span>
+          <select name="kind"><option value="kiosk">كشك حضور</option><option value="tablet">جهاز لوحي</option><option value="terminal">طرفية</option></select>
+        </label>
+        <button class="btn btn-primary btn-block mt-3" type="submit">{{ icon('plus') }} إضافة الجهاز</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head"><h3>{{ icon('shield') }} أمان الأجهزة</h3></div>
+      <div class="card-body">
+        <div class="notice mb-2">{{ icon('lock') }}<span>تسجيل الأجهزة يتطلب رمز PIN لكل موظف، مع حد أقصى للمحاولات الخاطئة.</span></div>
+        <div class="notice">{{ icon('camera') }}<span>التحقق بالوجه اختياري ولا يُخزّن أي صورة خام — فقط بصمة قالب مشفّرة.</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

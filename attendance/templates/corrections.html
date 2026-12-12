@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, avatar, empty %}
+{% block content %}
+{% set can_decide = current_user.role in ['admin','hr','manager'] %}
+{% set type_labels = {'missing_in':'حضور ناقص','missing_out':'انصراف ناقص','edit':'تعديل وقت'} %}
+<div class="page-head">
+  <div><h2>طلبات التصحيح</h2><p>تصحيح سجلات الحضور بموافقة موثّقة مع حفظ القيم السابقة.</p></div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('corrections.index', status='pending') }}">{{ icon('clock') }} المعلّقة</a>
+    <a class="btn btn-primary" href="{{ url_for('corrections.new') }}">{{ icon('plus') }} طلب تصحيح</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h3>{{ icon('clipboard') }} الطلبات</h3>
+    <div class="row wrap" style="gap:5px">
+      <a class="btn btn-ghost btn-sm {{ 'btn-soft' if not status }}" href="{{ url_for('corrections.index') }}">الكل</a>
+      <a class="btn btn-ghost btn-sm {{ 'btn-soft' if status == 'pending' }}" href="{{ url_for('corrections.index', status='pending') }}">معلّقة</a>
+      <a class="btn btn-ghost btn-sm {{ 'btn-soft' if status == 'approved' }}" href="{{ url_for('corrections.index', status='approved') }}">معتمدة</a>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>الموظف</th><th>اليوم</th><th>النوع</th><th>السجل الحالي</th><th>المقترح</th><th>السبب</th><th>الحالة</th><th></th></tr></thead>
+      <tbody>
+      {% for r in requests %}
+        <tr>
+          <td><div class="table-person">{{ avatar(r.full_name) }}<div><strong>{{ r.full_name }}</strong><small>{{ r.employee_no }} · {{ r.branch_name or '—' }}</small></div></div></td>
+          <td class="num">{{ r.work_date|short_date }}<span class="sub">{{ r.work_date|day_name }}</span></td>
+          <td><span class="badge badge-info">{{ type_labels.get(r.request_type, r.request_type) }}</span></td>
+          <td class="num text-xs">{{ r.current.first_in|time if r.current else '—' }} → {{ r.current.last_out|time if r.current else '—' }}</td>
+          <td class="num text-xs"><strong>{{ r.proposed_in|time if r.proposed_in else '—' }}</strong> → <strong>{{ r.proposed_out|time if r.proposed_out else '—' }}</strong></td>
+          <td class="text-xs">{{ r.reason }}</td>
+          <td>{{ badge(r.status) }}{% if r.decided_by_name %}<span class="sub">{{ r.decided_by_name }}</span>{% endif %}</td>
+          <td class="table-actions">
+            {% if can_decide and r.status == 'pending' %}
+            <form method="post" action="{{ url_for('corrections.decide', request_id=r.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="approve">
+              <button class="icon-btn" type="submit" title="اعتماد" style="color:var(--green)">{{ icon('check') }}</button>
+            </form>
+            <form method="post" action="{{ url_for('corrections.decide', request_id=r.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="reject">
+              <button class="icon-btn" type="submit" title="رفض" style="color:var(--red)">{{ icon('x') }}</button>
+            </form>
+            {% elif r.status == 'pending' and r.employee_id == current_user.employee_id %}
+            <form method="post" action="{{ url_for('corrections.cancel', request_id=r.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button class="btn btn-ghost btn-sm" type="submit">إلغاء</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="table-empty">{{ empty('لا توجد طلبات تصحيح', 'أنشئ طلباً جديداً عند وجود خطأ في السجل.', 'clipboard') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
