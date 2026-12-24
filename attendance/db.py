@@ -97,14 +97,12 @@ def set_setting(company_id: int, key: str, value: str) -> None:
 
 
 @click.command("init-db")
-@click.option("--demo/--no-demo", default=True, help="إضافة بيانات تجريبية بعد الإنشاء.")
-def init_db_command(demo: bool) -> None:
-    """إنشاء الجداول وقاعدة البيانات."""
+def init_db_command() -> None:
+    """إنشاء الجداول وحساب المدير الأولي إن كانت القاعدة جديدة."""
     init_db()
-    if demo:
-        from .seed import seed_demo
+    from .bootstrap import ensure_initial_data
 
-        seed_demo()
+    ensure_initial_data()
     click.echo("تم تهيئة قاعدة البيانات.")
 
 

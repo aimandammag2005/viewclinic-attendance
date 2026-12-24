@@ -35,3 +35,14 @@ reset_viewadmin_password.py
 # استبعاد صور اختبار الوجه وسكربت التهيئة
 tests/fixtures/*.jpg
 setup_viewclinic.py
+
+# Next.js / Node
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+npm-install.log
+.env.local
+.env*.local
+coverage/

@@ -94,22 +94,6 @@
     });
   });
 
-  /* ---------- تعبئة الحسابات التجريبية ---------- */
-  $$("[data-demo-user]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const username = $("#username");
-      const password = $("#password");
-      if (username) username.value = btn.getAttribute("data-demo-user") || "";
-      if (password) password.value = btn.getAttribute("data-demo-pass") || "";
-      $$(".demo-chip").forEach((chip) => chip.classList.remove("active"));
-      btn.classList.add("active");
-      if (password) {
-        password.focus();
-        password.type = "text";
-        window.setTimeout(() => (password.type = "password"), 1400);
-      }
-    });
-  });
   const forgot = $("[data-forgot-password]");
   if (forgot) {
     forgot.addEventListener("click", (e) => {

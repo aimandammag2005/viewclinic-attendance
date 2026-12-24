@@ -538,17 +538,6 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 680px; }
 .auth-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; }
 .auth-row a { font-weight: 600; }
 .auth-form .btn-lg { min-height: 48px; margin-top: 4px; }
-.demo-box { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
-.demo-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
-.demo-title span { font-size: 11.5px; font-weight: 700; color: var(--text-soft); }
-.demo-title small { font-size: 9.7px; color: var(--muted); }
-.demo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.demo-chip { border: 1px solid var(--line); background: #fbfcff; border-radius: 10px; padding: 7px 10px; text-align: right; display: flex; flex-direction: column; line-height: 1.3; transition: .16s; }
-.demo-chip:hover { border-color: #b9cce7; background: #f3f8fe; transform: translateY(-1px); }
-.demo-chip strong { font-size: 10.6px; color: var(--text); font-weight: 700; }
-.demo-chip span { font-size: 9.3px; color: var(--muted); direction: ltr; text-align: right; }
-.demo-note { display: flex; align-items: center; gap: 5px; font-size: 9.7px; color: var(--muted); margin-top: 10px; }
-.demo-note .icon { width: 13px; height: 13px; }
 .auth-copy { text-align: center; font-size: 9.5px; color: #a3aec2; margin-top: 22px; }
 
 /* ================= Dashboard ================= */
@@ -887,7 +876,6 @@ table.data-table { width: 100%; border-collapse: collapse; min-width: 680px; }
   .auth-body { padding: 10px; }
   .auth-card { padding: 4px; }
   .auth-head h2 { font-size: 23px; }
-  .demo-grid { grid-template-columns: 1fr; }
   .page-actions { width: 100%; }
   .page-actions .btn { flex: 1; }
   .punch-times { gap: 18px; }

@@ -49,10 +49,11 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     with app.app_context():
         db_module.init_db()
-        if app.config.get("SEED_DEMO", True) and os.environ.get("ATTENDANCE_SEED", "1") == "1":
-            from .seed import seed_demo
+        # قاعدة البيانات الجديدة تُهيَّأ بحساب المدير فقط (بدون أي بيانات تجريبية).
+        if app.config.get("BOOTSTRAP_ADMIN", True):
+            from .bootstrap import ensure_initial_data
 
-            seed_demo()
+            ensure_initial_data()
 
     from .blueprints import (
         admin, attendance, auth, corrections, dashboard, employees, leaves,

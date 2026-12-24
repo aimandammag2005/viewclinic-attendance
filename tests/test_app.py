@@ -17,7 +17,6 @@ DB_PATH = Path(tempfile.gettempdir()) / "attendance_unittest.db"
 if DB_PATH.exists():
     DB_PATH.unlink()
 os.environ["ATTENDANCE_DB"] = str(DB_PATH)
-os.environ["ATTENDANCE_SEED"] = "1"
 
 import cv2
 import numpy as np
@@ -55,7 +54,12 @@ def face_frames(path: Path, shifts=(0, 4, -4)) -> list[str]:
 class AttendanceAppTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = create_app({"TESTING": True})
+        # بيانات الاختبار تُزرع هنا فقط (tests/demo_seed.py) وليست جزءاً من التطبيق.
+        cls.app = create_app({"TESTING": True, "BOOTSTRAP_ADMIN": False})
+        with cls.app.app_context():
+            from tests.demo_seed import seed_demo
+
+            seed_demo()
 
     @classmethod
     def tearDownClass(cls):
@@ -144,6 +148,54 @@ class AttendanceAppTest(unittest.TestCase):
             data={"_csrf": token, "device_code": "KIOSK-HQ-01", **data},
             follow_redirects=True,
         )
+
+    # ------------------------------------------------------------------
+    # 0) قاعدة البيانات الجديدة: نظيفة + المدير هشام بن خالد المقرن
+    # ------------------------------------------------------------------
+    def test_00_fresh_database_is_clean_with_hisham_as_admin(self):
+        env_key = "VIEWCLINIC_ADMIN_PASSWORD"
+        previous = os.environ.get(env_key)
+        os.environ[env_key] = "FreshAdmin@12345"
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                db_file = Path(tmp) / "fresh.db"
+                app = create_app({"TESTING": True, "DATABASE": str(db_file)})
+                with app.app_context():
+                    companies = query("SELECT * FROM companies")
+                    self.assertEqual(len(companies), 1)
+                    self.assertEqual(companies[0]["name"], "View Clinic | ڤيو كلينك")
+
+                    branches = query("SELECT * FROM branches")
+                    self.assertEqual(len(branches), 1)
+                    self.assertEqual(branches[0]["name"], "الفرع الرئيسي")
+
+                    users = query("SELECT username, full_name, role FROM users")
+                    self.assertEqual(len(users), 1)
+                    self.assertEqual(users[0]["username"], "viewadmin")
+                    self.assertEqual(users[0]["full_name"], "هشام بن خالد المقرن")
+                    self.assertEqual(users[0]["role"], "admin")
+
+                    for table in (
+                        "employees", "departments", "devices", "work_schedules",
+                        "leave_types", "leave_requests", "leave_balances",
+                        "attendance_events", "attendance_daily_summaries",
+                        "holidays", "notifications", "correction_requests",
+                        "overtime_requests", "audit_logs",
+                    ):
+                        count = query_one(f"SELECT COUNT(*) AS c FROM {table}")["c"]
+                        self.assertEqual(count, 0, table)
+
+                with app.test_client() as client:
+                    html = client.get("/login").get_data(as_text=True)
+                    self.assertNotIn("Admin@123", html)
+                    self.assertNotIn("data-demo-user", html)
+                    self.login(client, "viewadmin", "FreshAdmin@12345")
+                    self.assertEqual(client.get("/").status_code, 200)
+        finally:
+            if previous is None:
+                os.environ.pop(env_key, None)
+            else:
+                os.environ[env_key] = previous
 
     # ------------------------------------------------------------------
     # 1) الصفحات الأساسية

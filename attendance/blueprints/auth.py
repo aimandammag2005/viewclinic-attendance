@@ -3,9 +3,10 @@ from __future__ import annotations
 import secrets
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from flask import (
-    Blueprint, abort, flash, g, redirect, render_template, request, session, url_for,
+    Blueprint, abort, current_app, flash, g, redirect, render_template, request, session, url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -151,6 +152,10 @@ def profile():
                     request.remote_addr,
                 ),
             )
+            # لم تعد كلمة المرور المؤقتة الأولى مطلوبة بعد تغييرها.
+            initial_password_file = Path(current_app.instance_path) / "initial_admin_password.txt"
+            if initial_password_file.exists():
+                initial_password_file.unlink()
             flash("تم تغيير كلمة المرور بنجاح.", "success")
             return redirect(url_for("auth.profile"))
 

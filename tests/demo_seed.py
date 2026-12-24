@@ -1,3 +1,5 @@
+"""بيانات تجريبية للاختبارات الآلية فقط — لا يستوردها التطبيق إطلاقاً."""
+
 from __future__ import annotations
 
 import random
@@ -5,9 +7,9 @@ from datetime import date, datetime, timedelta
 
 from werkzeug.security import generate_password_hash
 
-from .db import execute, get_db, insert, query_one, set_setting
-from .services import approve_correction, employee_schedule, is_holiday, recompute_range
-from .utils import combine, is_workday, now, shift_bounds, today
+from attendance.db import execute, get_db, insert, query_one, set_setting
+from attendance.services import approve_correction, employee_schedule, is_holiday, recompute_range
+from attendance.utils import combine, is_workday, now, shift_bounds, today
 
 
 def _d(value: date) -> str:

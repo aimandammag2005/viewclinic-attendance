@@ -96,13 +96,15 @@ def _build(user, f):
             needle = f["q"].lower()
             stats = [s for s in stats if needle in s["employee"]["full_name"].lower()
                      or needle in (s["employee"]["employee_no"] or "").lower()]
-        totals = defaultdict(float)
+        totals = {key: 0 for key in (
+            "present_days", "late_days", "absent_days", "leave_days",
+            "worked_minutes", "late_minutes", "early_minutes", "overtime_minutes",
+            "short_minutes", "incomplete_days", "approved_overtime_hours",
+        )}
         for s in stats:
-            for key in ("present_days", "late_days", "absent_days", "leave_days",
-                        "worked_minutes", "late_minutes", "early_minutes", "overtime_minutes",
-                        "short_minutes", "incomplete_days", "approved_overtime_hours"):
+            for key in totals:
                 totals[key] += s[key]
-        context.update({"stats": stats, "totals": dict(totals)})
+        context.update({"stats": stats, "totals": totals})
 
     elif report_type == "daily":
         rows = summaries_for_period(
@@ -114,7 +116,7 @@ def _build(user, f):
             rows = [r for r in rows if needle in r["employee_name"].lower()
                     or needle in (r["employee_no"] or "").lower()]
         counts = defaultdict(int)
-        totals = defaultdict(int)
+        totals = {"worked": 0, "late": 0, "overtime": 0}
         by_date = {}
         for r in rows:
             counts[r["status"]] += 1
