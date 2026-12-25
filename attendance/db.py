@@ -5,6 +5,7 @@ from pathlib import Path
 
 import click
 from flask import current_app, g
+from flask.cli import with_appcontext
 
 DEFAULT_SETTINGS = {
     "duplicate_window_minutes": "3",
@@ -97,15 +98,19 @@ def set_setting(company_id: int, key: str, value: str) -> None:
 
 
 @click.command("init-db")
+@with_appcontext
 def init_db_command() -> None:
-    """إنشاء الجداول وحساب المدير الأولي إن كانت القاعدة جديدة."""
+    """إنشاء الجداول وحساب المدير الأولي إن كانت القاعدة جديدة (بدون حذف تلقائي)."""
     init_db()
     from .bootstrap import ensure_initial_data
 
-    ensure_initial_data()  # يحذف أي بيانات تجريبية قديمة ثم يهيّئ المدير فقط.
+    ensure_initial_data()
     click.echo("تم تهيئة قاعدة البيانات.")
 
 
 def init_app(app) -> None:
     app.teardown_appcontext(close_db)
     app.cli.add_command(init_db_command)
+    from .bootstrap import purge_demo_command
+
+    app.cli.add_command(purge_demo_command)

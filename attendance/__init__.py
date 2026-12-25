@@ -50,10 +50,12 @@ def create_app(test_config: dict | None = None) -> Flask:
     with app.app_context():
         db_module.init_db()
         # قاعدة البيانات الجديدة تُهيَّأ بحساب المدير فقط (بدون أي بيانات تجريبية).
+        # لا تُحذف البيانات القائمة تلقائياً؛ الحذف التجريبي يحتاج ALLOW_DEMO_RESET=1
+        # أو الأمر اليدوي: flask --app app purge-demo
         if app.config.get("BOOTSTRAP_ADMIN", True):
             from .bootstrap import ensure_initial_data
 
-            ensure_initial_data()  # يشمل حذف أي بيانات تجريبية قديمة قبل التهيئة.
+            ensure_initial_data()
 
     from .blueprints import (
         admin, attendance, auth, corrections, dashboard, employees, leaves,

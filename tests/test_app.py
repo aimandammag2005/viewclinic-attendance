@@ -197,10 +197,13 @@ class AttendanceAppTest(unittest.TestCase):
             else:
                 os.environ[env_key] = previous
 
-    def test_00b_legacy_demo_database_is_purged_on_startup(self):
+    def test_00b_legacy_demo_database_not_purged_without_explicit_reset(self):
         env_key = "VIEWCLINIC_ADMIN_PASSWORD"
+        reset_key = "ALLOW_DEMO_RESET"
         previous = os.environ.get(env_key)
+        previous_reset = os.environ.get(reset_key)
         os.environ[env_key] = "FreshAdmin@12345"
+        os.environ.pop(reset_key, None)
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 db_file = Path(tmp) / "legacy_demo.db"
@@ -214,8 +217,16 @@ class AttendanceAppTest(unittest.TestCase):
                     self.assertGreater(query_one("SELECT COUNT(*) AS c FROM users")["c"], 1)
                     self.assertGreater(query_one("SELECT COUNT(*) AS c FROM employees")["c"], 0)
 
+                # بدء التشغيل العادي لا يحذف البيانات التجريبية القديمة تلقائياً.
                 app = create_app({"TESTING": True, "DATABASE": str(db_file)})
                 with app.app_context():
+                    self.assertGreater(query_one("SELECT COUNT(*) AS c FROM users")["c"], 1)
+                    self.assertGreater(query_one("SELECT COUNT(*) AS c FROM employees")["c"], 0)
+
+                # الحذف يحدث فقط عند تعيين ALLOW_DEMO_RESET=1 صراحةً.
+                os.environ[reset_key] = "1"
+                app_reset = create_app({"TESTING": True, "DATABASE": str(db_file)})
+                with app_reset.app_context():
                     users = query("SELECT username, full_name, role FROM users")
                     self.assertEqual(len(users), 1)
                     self.assertEqual(users[0]["username"], "viewadmin")
@@ -233,7 +244,7 @@ class AttendanceAppTest(unittest.TestCase):
                         count = query_one(f"SELECT COUNT(*) AS c FROM {table}")["c"]
                         self.assertEqual(count, 0, table)
 
-                with app.test_client() as client:
+                with app_reset.test_client() as client:
                     html = client.get("/login").get_data(as_text=True)
                     self.assertNotIn("Admin@123", html)
                     self.assertNotIn("data-demo-user", html)
@@ -245,6 +256,56 @@ class AttendanceAppTest(unittest.TestCase):
                 os.environ.pop(env_key, None)
             else:
                 os.environ[env_key] = previous
+            if previous_reset is None:
+                os.environ.pop(reset_key, None)
+            else:
+                os.environ[reset_key] = previous_reset
+
+    def test_00c_manual_purge_demo_cli_command(self):
+        env_key = "VIEWCLINIC_ADMIN_PASSWORD"
+        reset_key = "ALLOW_DEMO_RESET"
+        previous = os.environ.get(env_key)
+        previous_reset = os.environ.get(reset_key)
+        os.environ[env_key] = "FreshAdmin@12345"
+        os.environ.pop(reset_key, None)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                db_file = Path(tmp) / "legacy_demo_cli.db"
+                legacy_app = create_app(
+                    {"TESTING": True, "BOOTSTRAP_ADMIN": False, "DATABASE": str(db_file)}
+                )
+                with legacy_app.app_context():
+                    from tests.demo_seed import seed_demo
+
+                    seed_demo()
+                    self.assertGreater(query_one("SELECT COUNT(*) AS c FROM users")["c"], 1)
+
+                app = create_app({"TESTING": True, "DATABASE": str(db_file)})
+                with app.app_context():
+                    # لا حذف تلقائي قبل الأمر اليدوي.
+                    self.assertGreater(query_one("SELECT COUNT(*) AS c FROM users")["c"], 1)
+
+                result = app.test_cli_runner().invoke(args=["purge-demo"])
+                self.assertEqual(result.exit_code, 0, result.output)
+
+                with app.app_context():
+                    users = query("SELECT username, full_name, role FROM users")
+                    self.assertEqual(len(users), 1)
+                    self.assertEqual(users[0]["username"], "viewadmin")
+                    self.assertEqual(users[0]["full_name"], "هشام بن خالد المقرن")
+                    self.assertEqual(query_one("SELECT COUNT(*) AS c FROM companies")["c"], 1)
+                    self.assertEqual(query_one("SELECT COUNT(*) AS c FROM employees")["c"], 0)
+                    self.assertEqual(query_one("SELECT COUNT(*) AS c FROM attendance_events")["c"], 0)
+                    self.assertEqual(query_one("SELECT COUNT(*) AS c FROM audit_logs")["c"], 0)
+        finally:
+            if previous is None:
+                os.environ.pop(env_key, None)
+            else:
+                os.environ[env_key] = previous
+            if previous_reset is None:
+                os.environ.pop(reset_key, None)
+            else:
+                os.environ[reset_key] = previous_reset
 
     # ------------------------------------------------------------------
     # 1) الصفحات الأساسية

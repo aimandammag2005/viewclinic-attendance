@@ -11,7 +11,9 @@ import secrets
 import sys
 from pathlib import Path
 
+import click
 from flask import current_app
+from flask.cli import with_appcontext
 from werkzeug.security import generate_password_hash
 
 from .db import get_db, insert, set_setting
@@ -24,6 +26,8 @@ ADMIN_FULL_NAME = "هشام بن خالد المقرن"
 ADMIN_PASSWORD_ENV = "VIEWCLINIC_ADMIN_PASSWORD"
 MIN_ADMIN_PASSWORD_LENGTH = 12
 INITIAL_PASSWORD_FILENAME = "initial_admin_password.txt"
+# لا يُسمح بحذف البيانات التجريبية القديمة تلقائياً عند بدء التشغيل إلا بهذا المتغير.
+DEMO_RESET_ENV = "ALLOW_DEMO_RESET"
 
 
 def _print(message: str) -> None:
@@ -80,7 +84,11 @@ def _is_legacy_demo_database(db) -> bool:
 
 
 def purge_legacy_demo_data() -> bool:
-    """يحذف كل البيانات القديمة الناتجة عن البذرة التجريبية إن وُجدت."""
+    """يحذف البيانات القديمة الناتجة عن البذرة التجريبية عند طلبه صراحةً فقط.
+
+    تُستدعى من الأمر اليدوي ``flask purge-demo`` أو عند تعيين
+    ``ALLOW_DEMO_RESET=1``، ولا تُستدعى تلقائياً عند بدء التشغيل.
+    """
     db = get_db()
     try:
         if not _is_legacy_demo_database(db):
@@ -113,9 +121,14 @@ def purge_legacy_demo_data() -> bool:
 
 
 def ensure_initial_data() -> None:
-    """تهيئة قاعدة بيانات فارغة بالمدير فقط، دون أي بيانات تجريبية."""
+    """تهيئة قاعدة بيانات فارغة بالمدير فقط، دون حذف أي بيانات قائمة تلقائياً.
+
+    لا تُحذف البيانات التجريبية القديمة إلا عند تعيين ``ALLOW_DEMO_RESET=1``
+    صراحةً أو عبر الأمر اليدوي ``flask purge-demo``.
+    """
     db = get_db()
-    purge_legacy_demo_data()
+    if os.environ.get(DEMO_RESET_ENV, "").strip() == "1":
+        purge_legacy_demo_data()
     existing = db.execute("SELECT COUNT(*) AS n FROM companies").fetchone()
     if existing and existing["n"]:
         return
@@ -155,3 +168,14 @@ def ensure_initial_data() -> None:
         _print(f"  حُفظت أيضاً في: {password_file}")
         _print("غيّر كلمة المرور من صفحة الملف الشخصي بعد أول دخول، ثم احذف الملف.")
         _print("=" * 72)
+
+
+@click.command("purge-demo")
+@with_appcontext
+def purge_demo_command() -> None:
+    """حذف البيانات التجريبية القديمة يدوياً وإعادة التهيئة لحساب المدير فقط."""
+    if not purge_legacy_demo_data():
+        click.echo("لا توجد بيانات تجريبية قديمة للحذف. لم يتم تغيير أي شيء.")
+        return
+    ensure_initial_data()
+    click.echo("تم حذف البيانات التجريبية القديمة وإعادة تهيئة قاعدة البيانات بحساب المدير فقط.")
