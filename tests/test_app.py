@@ -197,6 +197,55 @@ class AttendanceAppTest(unittest.TestCase):
             else:
                 os.environ[env_key] = previous
 
+    def test_00b_legacy_demo_database_is_purged_on_startup(self):
+        env_key = "VIEWCLINIC_ADMIN_PASSWORD"
+        previous = os.environ.get(env_key)
+        os.environ[env_key] = "FreshAdmin@12345"
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                db_file = Path(tmp) / "legacy_demo.db"
+                legacy_app = create_app(
+                    {"TESTING": True, "BOOTSTRAP_ADMIN": False, "DATABASE": str(db_file)}
+                )
+                with legacy_app.app_context():
+                    from tests.demo_seed import seed_demo
+
+                    seed_demo()
+                    self.assertGreater(query_one("SELECT COUNT(*) AS c FROM users")["c"], 1)
+                    self.assertGreater(query_one("SELECT COUNT(*) AS c FROM employees")["c"], 0)
+
+                app = create_app({"TESTING": True, "DATABASE": str(db_file)})
+                with app.app_context():
+                    users = query("SELECT username, full_name, role FROM users")
+                    self.assertEqual(len(users), 1)
+                    self.assertEqual(users[0]["username"], "viewadmin")
+                    self.assertEqual(users[0]["full_name"], "هشام بن خالد المقرن")
+                    self.assertEqual(users[0]["role"], "admin")
+                    self.assertEqual(query_one("SELECT COUNT(*) AS c FROM companies")["c"], 1)
+                    for table in (
+                        "employees", "departments", "devices", "work_schedules",
+                        "leave_types", "leave_requests", "leave_balances",
+                        "attendance_events", "attendance_daily_summaries",
+                        "attendance_overrides", "attendance_edits", "holidays",
+                        "notifications", "correction_requests", "overtime_requests",
+                        "audit_logs", "biometric_templates",
+                    ):
+                        count = query_one(f"SELECT COUNT(*) AS c FROM {table}")["c"]
+                        self.assertEqual(count, 0, table)
+
+                with app.test_client() as client:
+                    html = client.get("/login").get_data(as_text=True)
+                    self.assertNotIn("Admin@123", html)
+                    self.assertNotIn("data-demo-user", html)
+                    self.assertNotIn("حسابات تجريبية", html)
+                    self.login(client, "viewadmin", "FreshAdmin@12345")
+                    self.assertEqual(client.get("/").status_code, 200)
+        finally:
+            if previous is None:
+                os.environ.pop(env_key, None)
+            else:
+                os.environ[env_key] = previous
+
     # ------------------------------------------------------------------
     # 1) الصفحات الأساسية
     # ------------------------------------------------------------------

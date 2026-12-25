@@ -102,7 +102,7 @@ def init_db_command() -> None:
     init_db()
     from .bootstrap import ensure_initial_data
 
-    ensure_initial_data()
+    ensure_initial_data()  # يحذف أي بيانات تجريبية قديمة ثم يهيّئ المدير فقط.
     click.echo("تم تهيئة قاعدة البيانات.")
 
 

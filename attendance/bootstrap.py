@@ -62,9 +62,60 @@ def _resolve_admin_password(instance_path: Path) -> tuple[str, bool]:
     return password, True
 
 
+LEGACY_DEMO_USERNAMES = ("admin", "hr", "manager", "employee", "auditor")
+
+
+def _is_legacy_demo_database(db) -> bool:
+    """يكتشف قواعد البيانات القديمة التي بُذرت ببيانات تجريبية."""
+    seed_row = db.execute(
+        "SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'seed' AND entity = 'database'"
+    ).fetchone()
+    if seed_row and seed_row["n"]:
+        return True
+    usernames = {row["username"] for row in db.execute("SELECT username FROM users").fetchall()}
+    return (
+        ADMIN_USERNAME not in usernames
+        and all(name in usernames for name in LEGACY_DEMO_USERNAMES)
+    )
+
+
+def purge_legacy_demo_data() -> bool:
+    """يحذف كل البيانات القديمة الناتجة عن البذرة التجريبية إن وُجدت."""
+    db = get_db()
+    try:
+        if not _is_legacy_demo_database(db):
+            return False
+        tables = [
+            row["name"]
+            for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+        ]
+        db.commit()
+        db.execute("PRAGMA foreign_keys = OFF")
+        try:
+            for table in tables:
+                quoted = '"' + table.replace('"', '""') + '"'
+                db.execute(f"DELETE FROM {quoted}")
+            has_sequence = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'"
+            ).fetchone()
+            if has_sequence:
+                db.execute("DELETE FROM sqlite_sequence")
+            db.commit()
+        finally:
+            db.execute("PRAGMA foreign_keys = ON")
+    except Exception:
+        # لا نعطل بدء التشغيل إذا لم تكن الجداول جاهزة أو كانت القاعدة جديدة.
+        return False
+    _print("تم اكتشاف بيانات تجريبية قديمة، وتم حذف جميع البيانات التجريبية بالكامل.")
+    return True
+
+
 def ensure_initial_data() -> None:
     """تهيئة قاعدة بيانات فارغة بالمدير فقط، دون أي بيانات تجريبية."""
     db = get_db()
+    purge_legacy_demo_data()
     existing = db.execute("SELECT COUNT(*) AS n FROM companies").fetchone()
     if existing and existing["n"]:
         return

@@ -53,7 +53,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         if app.config.get("BOOTSTRAP_ADMIN", True):
             from .bootstrap import ensure_initial_data
 
-            ensure_initial_data()
+            ensure_initial_data()  # يشمل حذف أي بيانات تجريبية قديمة قبل التهيئة.
 
     from .blueprints import (
         admin, attendance, auth, corrections, dashboard, employees, leaves,
